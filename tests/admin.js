@@ -10,7 +10,7 @@ const dom = new JSDOM(fs.readFileSync(CN + "/index.html", "utf8").replace(/<scri
   { runScripts: "dangerously", url: "https://nevergiveup0618.github.io/Chinese/", pretendToBeVisual: true });
 const w = dom.window;
 w.AudioContext = function () { return { state: "running", resume() {}, currentTime: 0, destination: {}, createOscillator: () => ({ frequency: {}, connect() {}, start() {}, stop() {} }), createGain: () => ({ connect() {}, gain: { exponentialRampToValueAtTime() {} } }) }; };
-for (const f of ["data.js", "check.js", "app.js"]) {
+for (const f of ["data.js", "pinyin.js", "check.js", "app.js"]) {
   const sc = w.document.createElement("script");
   sc.textContent = fs.readFileSync(CN + "/" + f, "utf8");
   w.document.body.appendChild(sc);

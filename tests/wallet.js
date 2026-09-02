@@ -41,7 +41,7 @@ en.eval("S.coins=200;S.tickets=3;save();");
 ok(JSON.parse(STORE["sharedWallet_v1"]).coins === 200, "英语App的金币写进了共享钱包: " + STORE["sharedWallet_v1"]);
 
 console.log("\n② 语文App打开：应该直接看到英语赚的 200 金币");
-let cn = boot(CN, ["data.js", "check.js", "app.js"]);
+let cn = boot(CN, ["data.js", "pinyin.js", "check.js", "app.js"]);
 ok(cn.document.querySelector("#coinNum").textContent === "200", "★ 语文App读到英语的 200 金币");
 ok(cn.eval("W.tickets") === 3, "★ 转盘券也读到了（3 张）");
 
@@ -64,7 +64,7 @@ ok(en.eval("S.coins") === 220, "★ 开第三次还是 220");
 
 console.log("\n⑥ 英语App花钱（扭蛋 20 币）→ 语文App要看到余额变少");
 en.eval("S.coins-=20;save();");
-cn = boot(CN, ["data.js", "check.js", "app.js"]);
+cn = boot(CN, ["data.js", "pinyin.js", "check.js", "app.js"]);
 ok(cn.document.querySelector("#coinNum").textContent === "200", "★ 语文App看到扣款后的 200");
 
 console.log("\n⑦ 语文App写完一整篇作文 → 发 2 张转盘券，英语App的奖励屋要能用");

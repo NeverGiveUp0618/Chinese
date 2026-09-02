@@ -8,11 +8,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
 
 (async () => {
   const dom = new JSDOM(fs.readFileSync(CN + "/index.html", "utf8")
-    .replace('<script src="data.js"></script>', "").replace('<script src="check.js"></script>', "").replace('<script src="app.js"></script>', ""),
+    .replace('<script src="data.js"></script>', "").replace('<script src="pinyin.js"></script>', "").replace('<script src="check.js"></script>', "").replace('<script src="app.js"></script>', ""),
     { runScripts: "dangerously", url: "https://nevergiveup0618.github.io/chinese/", pretendToBeVisual: true });
   const w = dom.window;
   w.AudioContext = function () { return { state: "running", resume() {}, currentTime: 0, destination: {}, createOscillator: () => ({ frequency: {}, connect() {}, start() {}, stop() {} }), createGain: () => ({ connect() {}, gain: { exponentialRampToValueAtTime() {} } }) }; };
-  for (const f of ["data.js", "check.js", "app.js"]) {
+  for (const f of ["data.js", "pinyin.js", "check.js", "app.js"]) {
     const sc = w.document.createElement("script");
     sc.textContent = fs.readFileSync(CN + "/" + f, "utf8");
     w.document.body.appendChild(sc);
@@ -24,7 +24,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   console.log("— 营地（首页）—");
   ok($("#scr-home").classList.contains("on"), "首页显示");
   const swText = fs.readFileSync(CN + "/sw.js", "utf8");
-  ok(swText.includes("treasure-writing-v44") && swText.includes("essay-library.js") && !swText.includes("BAIBAI_AUDIO"), "★ 启动预缓存核心文件和原创作文库，白白语音按需缓存");
+  ok(swText.includes("treasure-writing-v45") && swText.includes("essay-library.js") && swText.includes("pinyin.js") && !swText.includes("BAIBAI_AUDIO"), "★ 启动预缓存核心文件和原创作文库，白白语音按需缓存");
   ok(swText.includes("fallback || fresh"), "★ 慢网络二次打开优先显示缓存首页");
   ok($("#hubLink").href === "https://nevergiveup0618.github.io/learning/" && $("#hubLink").style.display !== "none", "★ 营地显示返回学习导航");
   ok($("#buddyE .buddyBodyImg")?.src.endsWith("/assets/baibai-base.png") && w.eval("BUDDY.name") === "白白", "★ 首页搭档已换成白白");
@@ -46,7 +46,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   $("#dailyMain").click();
   ok($(w.eval("dailyPlan().reading ? '#scr-reading' : '#scr-stop'")).classList.contains("on"), "★ 点今日任务直接跳到当天对应模块");
   w.eval("navStack=[renderHome];renderHome()");
-  ok($$(".tab").length === 5 && !!$("[data-tab='reading']"), "5个导航（营地/阅读/寻宝/脑洞/宝库）");
+  ok($$(".tab").length === 6 && !!$("[data-tab='reading']") && !!$("[data-tab='pinyin']"), "6个导航（营地/阅读/拼音/寻宝/脑洞/宝库）");
 
   console.log("— 寻宝地图 —");
   $$(".tab").find(t => t.dataset.tab === "map").click();

@@ -45,6 +45,7 @@ function defState() {
     modelDrafts: {},// 挖空改写保存的个人版本
     aiReviews: {},  // AI 结果缓存（家长完整参考 + 孩子即时灵感；不含访问口令）
     checkins: {},
+    pinyin: { levels: {}, right: {}, wrong: {}, rounds: 0 },  // 🔤 拼音闯关：每关最好成绩 + 错题本
     testMode: false // 家长测试模式：全部解锁，给孩子用前记得关掉
   };
 }
@@ -59,6 +60,7 @@ S.timeLog = S.timeLog || {};
 S.studyArchive = S.studyArchive || {};
 S.modelReads = S.modelReads || {};
 S.modelDrafts = S.modelDrafts || {};
+S.pinyin = Object.assign({ levels: {}, right: {}, wrong: {}, rounds: 0 }, S.pinyin || {});
 S.daily = Object.assign(defState().daily, S.daily || {});
 if (S.daily.date !== todayStr()) S.daily = defState().daily;
 function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
@@ -69,7 +71,7 @@ function logStudyEvent(module, type, title) {
   if (!a.some(x=>x.module===module&&x.type===type&&x.title===title)) a.push({module,type,title});
   save();
 }
-function timeFor(date) { return Object.assign({reading:0,writing:0,essay:0},S.timeLog[date]||{}); }
+function timeFor(date) { return Object.assign({reading:0,writing:0,essay:0,pinyin:0},S.timeLog[date]||{}); }
 function fmtTime(sec) { const m=Math.round((Number(sec)||0)/60); return m<1?"不足1分钟":m+"分钟"; }
 
 /* ---------------- 共享钱包（跨科目） ---------------- */
@@ -257,6 +259,7 @@ function flushJourney(){if(!journeyScreen)return;const seconds=Math.min(1800,Mat
 function journeyView(id){if(id===journeyScreen)return;flushJourney();journeyScreen=id;journeyAt=Date.now();}
 function studyModuleFor(id) {
   if (["reading","reader","models","modelDetail"].includes(id)) return "reading";
+  if (["pinyin","pinyinLevel","pinyinQuiz"].includes(id)) return "pinyin";
   if (["map","stop","cards","write","idea","tools","teach","gems","remix","done"].includes(id)) return "writing";
   if (["essay","essayWrite"].includes(id)) return "essay";
   return "";
@@ -265,10 +268,10 @@ function touchStudy() { if (activeStudyModule) studyActiveUntil=Date.now()+60000
 function flushStudyTime(force) {
   const now=Date.now(), sec=Math.min(15,Math.max(0,(now-studyTickAt)/1000)); studyTickAt=now;
   if (!activeStudyModule || (!force && document.hidden) || now>studyActiveUntil || !sec) return;
-  const d=S.timeLog[todayStr()]||(S.timeLog[todayStr()]={reading:0,writing:0,essay:0}); d[activeStudyModule]+=sec;
+  const d=S.timeLog[todayStr()]||(S.timeLog[todayStr()]={reading:0,writing:0,essay:0,pinyin:0}); if(d[activeStudyModule]===undefined)d[activeStudyModule]=0; d[activeStudyModule]+=sec;
   try { localStorage.setItem(LS_KEY,JSON.stringify(S)); } catch(e) {}
 }
-const ROOT_TABS = { home: "home", reading: "reading", map: "map", idea: "idea", gems: "gems" };
+const ROOT_TABS = { home: "home", reading: "reading", pinyin: "pinyin", map: "map", idea: "idea", gems: "gems" };
 function restoreScreenScroll(top){top=Math.max(0,Number(top)||0);const el=$("#screens"),restore=()=>{el.scrollTop=top},raf=typeof requestAnimationFrame==="function"?requestAnimationFrame:(fn)=>fn();restore();raf(()=>{restore();raf(restore)});}
 function setActiveTab(tab) {
   if (!tab) return;
@@ -295,7 +298,7 @@ function show(id, title) {
 function rememberScroll(){if(navStack.length)navScrolls[navStack.length-1]=$("#screens").scrollTop;}
 function go(fn, tab) { rememberScroll();navStack.push(fn);navTabs.push(tab||activeTab);navScrolls.push(0);pendingScroll=0;if(tab)setActiveTab(tab);fn(); }
 function goTab(fn, tab) { navStack=[fn];navTabs=[tab||activeTab];navScrolls=[0];pendingScroll=0;if(tab)setActiveTab(tab);fn(); }
-function rootRender(){return({home:renderHome,reading:renderReading,map:renderMap,idea:renderIdea,gems:renderGems})[activeTab]||renderHome;}
+function rootRender(){return({home:renderHome,reading:renderReading,pinyin:renderPinyin,map:renderMap,idea:renderIdea,gems:renderGems})[activeTab]||renderHome;}
 function goBack() {
   if (navStack.length <= 1) {goTab(rootRender(),activeTab);return;}
   navStack.pop(); navTabs.pop();
@@ -306,7 +309,7 @@ function goBack() {
 $("#backBtn").onclick = goBack;
 $$(".tab").forEach(t => {
   t.onclick = () => {
-    ({ home: () => goTab(renderHome, "home"), reading: () => goTab(renderReading, "reading"), map: () => goTab(renderMap, "map"), idea: () => goTab(renderIdea, "idea"), gems: () => goTab(renderGems, "gems") })[t.dataset.tab]();
+    ({ home: () => goTab(renderHome, "home"), reading: () => goTab(renderReading, "reading"), pinyin: () => goTab(renderPinyin, "pinyin"), map: () => goTab(renderMap, "map"), idea: () => goTab(renderIdea, "idea"), gems: () => goTab(renderGems, "gems") })[t.dataset.tab]();
   };
 });
 /* 只统计前台且最近有交互的有效学习时间；页面放着不动一分钟后自动停表。 */
@@ -467,6 +470,7 @@ function renderHome() {
     <div style="height:12px"></div>
     <div class="homeGrid">
       <div class="card" id="goReading"><div class="hIcon">📖</div><div class="hName">阅读探险</div><div class="hSub">读—找依据—收好句</div></div>
+      <div class="card" id="goPinyin"><div class="hIcon">🔤</div><div class="hName">拼音闯关</div><div class="hSub">六关 · 已过 ${pyMastered()}/${PINYIN_LEVELS.length}</div></div>
       <div class="card" id="goIdea"><div class="hIcon">💡</div><div class="hName">脑洞任务</div><div class="hSub">随便写，没有对错</div></div>
       <div class="card" id="goGems"><div class="hIcon">💎</div><div class="hName">我的宝库</div><div class="hSub">${ownCount} 件原创${aiCount ? ` · ${aiCount} 条 AI 灵感` : ""}</div></div>
       <div class="card" id="goTools"><div class="hIcon">🧰</div><div class="hName">六件法宝</div><div class="hSub">已学会 ${learned}/6</div></div>
@@ -489,6 +493,7 @@ function renderHome() {
   $("#goNext").onclick = () => go(() => renderStop(nextStop), "map");
   $("#dailyMain").onclick = () => plan.reading ? go(renderReading, "reading") : go(() => renderStop(nextStop), "map");
   $("#goReading").onclick = () => go(renderReading, "reading");
+  $("#goPinyin").onclick = () => goTab(renderPinyin, "pinyin");
   $("#goIdea").onclick = () => go(renderIdea, "idea");
   $("#goGems").onclick = () => go(renderGems, "gems");
   $("#goTools").onclick = () => go(renderTools, "tools");
@@ -2007,7 +2012,7 @@ function renderReport() {
   const todayTime=timeFor(todayStr());
   const now=new Date(), monday=new Date(now); monday.setDate(now.getDate()-((now.getDay()+6)%7));
   const weekKeys=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");});
-  const weekTime=weekKeys.reduce((a,k)=>{const t=timeFor(k);a.reading+=t.reading;a.writing+=t.writing;a.essay+=t.essay;return a;},{reading:0,writing:0,essay:0});
+  const weekTime=weekKeys.reduce((a,k)=>{const t=timeFor(k);a.reading+=t.reading;a.writing+=t.writing;a.essay+=t.essay;a.pinyin+=t.pinyin||0;return a;},{reading:0,writing:0,essay:0,pinyin:0});
   const weekEvents=weekKeys.flatMap(k=>(S.studyArchive[k]||[]).map(e=>Object.assign({date:k},e)));
   const recentArchive=Array.from({length:7},(_,i)=>{const d=new Date(Date.now()-i*864e5),k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return{k,time:timeFor(k),events:S.studyArchive[k]||[]};});
   const skillNames={detail:"信息提取",infer:"原因推断",main:"中心理解"};
@@ -2023,12 +2028,13 @@ function renderReport() {
       <div style="font-size:11px;color:#9a8667;line-height:1.6;margin-bottom:8px">只统计页面在前台且最近有点击、答题或输入的时间；放着不动不会一直计时。</div>
       <div class="passportStats"><div><b>${fmtTime(todayTime.reading)}</b><small>今日阅读</small></div><div><b>${fmtTime(todayTime.writing)}</b><small>今日写作训练</small></div><div><b>${fmtTime(todayTime.essay)}</b><small>今日完整作文</small></div></div>
       <div class="sectionTitle" style="font-size:12px;margin-top:10px">本周三个模块</div>
-      ${[["📖","阅读探险",weekTime.reading],["✏️","写作训练",weekTime.writing],["📝","完整作文",weekTime.essay]].map(x=>`<div class="taskRow"><span class="tIcon">${x[0]}</span><span class="tName">${x[1]}</span><span class="tProg">${fmtTime(x[2])}</span></div>`).join("")}
-      <div style="text-align:right;font-size:12px;color:#7a5a2a;margin-top:8px"><b>本周合计：${fmtTime(weekTime.reading+weekTime.writing+weekTime.essay)}</b></div>
+      ${[["📖","阅读探险",weekTime.reading],["🔤","拼音闯关",weekTime.pinyin],["✏️","写作训练",weekTime.writing],["📝","完整作文",weekTime.essay]].map(x=>`<div class="taskRow"><span class="tIcon">${x[0]}</span><span class="tName">${x[1]}</span><span class="tProg">${fmtTime(x[2])}</span></div>`).join("")}
+      <div style="text-align:right;font-size:12px;color:#7a5a2a;margin-top:8px"><b>本周合计：${fmtTime(weekTime.reading+weekTime.pinyin+weekTime.writing+weekTime.essay)}</b></div>
+      <div style="font-size:12px;color:#7a5a2a;margin-top:6px">🔤 拼音闯关：已通过 <b>${pyMastered()}/${PINYIN_LEVELS.length}</b> 关 · 错题本还剩 <b>${pyWrongList().length}</b> 道</div>
     </div>
     <div class="card">
       <div class="sectionTitle" style="margin:0 0 8px">🗓️ 每日学习档案（最近7天）</div>
-      ${recentArchive.map(x=>{const total=x.time.reading+x.time.writing+x.time.essay;return `<div style="padding:9px 0;border-bottom:1px dashed #eadcc3"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px;color:#795c32">${x.k}${x.k===todayStr()?" · 今天":""}</b><span style="font-size:11px;color:#a08a68">${fmtTime(total)}</span></div><div style="font-size:10px;color:#9a8667;margin-top:3px">阅读 ${fmtTime(x.time.reading)} · 写作训练 ${fmtTime(x.time.writing)} · 作文 ${fmtTime(x.time.essay)}</div><div style="font-size:11px;color:#6d5b40;line-height:1.6;margin-top:3px">${x.events.length?x.events.map(e=>`${e.type}《${esc(e.title)}》`).join(" · "):"这天还没有完成记录"}</div></div>`;}).join("")}
+      ${recentArchive.map(x=>{const total=x.time.reading+x.time.writing+x.time.essay;return `<div style="padding:9px 0;border-bottom:1px dashed #eadcc3"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px;color:#795c32">${x.k}${x.k===todayStr()?" · 今天":""}</b><span style="font-size:11px;color:#a08a68">${fmtTime(total)}</span></div><div style="font-size:10px;color:#9a8667;margin-top:3px">阅读 ${fmtTime(x.time.reading)} · 拼音 ${fmtTime(x.time.pinyin)} · 写作训练 ${fmtTime(x.time.writing)} · 作文 ${fmtTime(x.time.essay)}</div><div style="font-size:11px;color:#6d5b40;line-height:1.6;margin-top:3px">${x.events.length?x.events.map(e=>`${e.type}《${esc(e.title)}》`).join(" · "):"这天还没有完成记录"}</div></div>`;}).join("")}
     </div>
     <div class="card">
       <div class="sectionTitle" style="margin:0 0 8px">📅 本周学习档案</div>
@@ -2204,6 +2210,211 @@ function renderBackup() {
     else { toast("备份码不对"); armed = false; $("#bkGo").textContent = "📥 恢复"; }
   };
   show("backup", "💾 备份与恢复");
+}
+
+
+/* ================= 🔤 拼音闯关（2026-09-02 新增） =================
+ * 阅读和作文的地基。六关从「认声母」一路到「看拼音写词语 + 音序查字典」。
+ * 刻意不做听音题：她主要在微信里打开，语音合成在国产安卓上不可靠，
+ * 所以每道题都能只看不听地做出来。
+ * =============================================================== */
+const PY_ROUND = 10;            // 一轮 10 题
+const PY_PASS = 8;              // 答对 8 题点亮这一关
+function pyS(id) { if (!S.pinyin.levels[id]) S.pinyin.levels[id] = { best: 0, plays: 0, passed: false }; return S.pinyin.levels[id]; }
+function pyUnlocked(i) {
+  if (S.testMode || i === 0) return true;
+  return pyS(PINYIN_LEVELS[i - 1].id).passed;    // 逐关解锁：地基没打牢就先别往上盖
+}
+function pyMastered() { return PINYIN_LEVELS.filter(l => pyS(l.id).passed).length; }
+function pyWrongList() {
+  return PINYIN_LEVELS.flatMap(l => l.quiz.filter(q => (S.pinyin.wrong[q.id] || 0) > 0).map(q => ({ q, lv: l })));
+}
+
+function renderPinyin() {
+  const done = pyMastered(), wrong = pyWrongList();
+  const nextLv = PINYIN_LEVELS.find((l, i) => pyUnlocked(i) && !pyS(l.id).passed) || PINYIN_LEVELS[0];
+  $("#scr-pinyin").innerHTML = `
+    <div class="card pyHero">
+      <div style="display:flex;align-items:center;gap:12px">${buddyAvatar("", 74)}<div>
+        <b style="font-size:18px;color:#7a5a2a">白白的拼音闯关</b>
+        <div style="font-size:12px;color:#8d7a5c;line-height:1.6">拼音是阅读和作文的地基。六关从认声母，一直练到看拼音写词语、查字典。</div></div></div>
+      <div class="readingStats"><span><b>${done}/${PINYIN_LEVELS.length}</b>关已过</span><span><b>${PINYIN_TOTAL}</b>道题</span><span><b>${wrong.length}</b>道错题待复习</span></div>
+    </div>
+    ${wrong.length ? `<div class="card nextPrize" id="pyReview"><div class="nextPrizeIcon">🔁</div><div style="flex:1"><b>先复习 ${Math.min(PY_ROUND, wrong.length)} 道错题</b><small>做错过的题会再来找你，直到做对为止</small></div><span>▶</span></div>` : ""}
+    <div class="card nextPrize" id="pyNext"><div class="nextPrizeIcon">${nextLv.icon}</div><div style="flex:1"><b>接着闯：${nextLv.name}</b><small>${nextLv.sub}</small></div><span>▶</span></div>
+    <div class="sectionTitle">📚 六关地图（从基础到高阶）</div>
+    ${PINYIN_LEVELS.map((l, i) => {
+      const st = pyS(l.id), open = pyUnlocked(i);
+      return `<div class="card pyLevel ${open ? "" : "locked"} ${st.passed ? "passed" : ""}" ${open ? `data-lv="${l.id}"` : ""}>
+        <div class="pyIco">${open ? l.icon : "🔒"}</div>
+        <div style="flex:1;min-width:0">
+          <b>第 ${i + 1} 关 · ${l.name}</b>
+          <div class="pyLvSub">${esc(l.sub)}</div>
+          <div class="pyLvMeta">${l.quiz.length} 题${st.plays ? ` · 练过 ${st.plays} 轮 · 最好 ${st.best}/${PY_ROUND}` : ""}${open ? "" : " · 先过上一关"}</div>
+        </div>
+        <span class="pyState">${st.passed ? "✓" : open ? "▶" : ""}</span></div>`;
+    }).join("")}
+    <div class="card" style="font-size:12px;color:#8d7a5c;line-height:1.7">
+      💡 每一关先看一张「学一学」讲解卡，再练 ${PY_ROUND} 道题，答对 ${PY_PASS} 道就通关。<br>
+      做错的题会自动进错题本，之后多出现几次 —— 不用专门去背。</div>`;
+  $$("#scr-pinyin [data-lv]").forEach(c => c.onclick = () => {
+    const l = PINYIN_LEVELS.find(x => x.id === c.dataset.lv);
+    go(() => renderPinyinLevel(l), "pinyin");
+  });
+  $("#pyNext").onclick = () => go(() => renderPinyinLevel(nextLv), "pinyin");
+  if ($("#pyReview")) $("#pyReview").onclick = () => go(() => startPinyinQuiz(null), "pinyin");
+  show("pinyin", "🔤 拼音闯关");
+}
+
+function renderPinyinLevel(l) {
+  const st = pyS(l.id);
+  $("#scr-pinyinLevel").innerHTML = `
+    <div class="card pyTeach">
+      <div class="pyTeachHead"><span>${l.icon}</span><div><b>${esc(l.name)}</b><small>${esc(l.goal)}</small></div></div>
+      <div class="pyTeachBody">${l.teach}</div>
+    </div>
+    <button class="btn" id="pyStart">✏️ 练一练（${PY_ROUND} 题）</button>
+    <div style="height:10px"></div>
+    <div class="card" style="font-size:12px;color:#8d7a5c;line-height:1.7">
+      ${st.passed ? "这一关已经通过啦 ✓ 再练一轮也可以，答错的题会回到错题本。" : `答对 ${PY_PASS} 道就通关，通关后会解锁下一关。`}
+      <br>想不起来随时点上面的讲解卡再看一遍 —— 看着答不算作弊。</div>`;
+  $("#pyStart").onclick = () => go(() => startPinyinQuiz(l), "pinyin");
+  show("pinyinLevel", l.icon + " " + l.name);
+}
+
+/* level 传 null 表示「错题复习模式」 */
+function startPinyinQuiz(level) {
+  const wrongPool = pyWrongList();
+  let pool;
+  if (!level) pool = shuffle(wrongPool).slice(0, PY_ROUND);
+  else {
+    const mine = level.quiz.slice();
+    const bad = shuffle(mine.filter(q => (S.pinyin.wrong[q.id] || 0) > 0));   // 错过的先上
+    const rest = shuffle(mine.filter(q => !(S.pinyin.wrong[q.id] > 0)));
+    pool = bad.concat(rest).slice(0, PY_ROUND).map(q => ({ q, lv: level }));
+  }
+  if (!pool.length) { toast("这里暂时没有题"); return renderPinyin(); }
+  const sess = { level, pool, i: 0, right: 0, wrongIds: [] };
+  paintPinyinQuiz(sess);
+}
+
+function paintPinyinQuiz(sess) {
+  if (sess.i >= sess.pool.length) return pinyinQuizDone(sess);
+  const item = sess.pool[sess.i], q = item.q;
+  let body = "";
+  if (q.type === "choice") {
+    body = `<div class="pyOpts">${q.options.map((o, i) => `<button class="pyOpt" data-i="${i}">${o}</button>`).join("")}</div>`;
+  } else if (q.type === "write") {
+    body = `<div class="pyWrite"><input id="pyIn" type="text" autocomplete="off" placeholder="在这里写汉字"><button class="btn" id="pyOk" style="width:auto;padding:12px 20px">确定</button></div>`;
+  } else {
+    body = `<div class="pySortPicked" id="pyPicked"><span class="pyPh">按顺序点下面的字</span></div>
+      <div class="pySortPool">${q.items.map((x, i) => `<button class="pyChip" data-i="${i}">${esc(x)}</button>`).join("")}</div>
+      <button class="btn ghost" id="pyUndo">↩️ 撤回一个</button>`;
+  }
+  $("#scr-pinyinQuiz").innerHTML = `
+    <div class="pyBar"><i style="width:${sess.i / sess.pool.length * 100}%"></i></div>
+    <div class="card pyQ">
+      <div class="pyQMeta"><span>${sess.level ? sess.level.icon + " " + esc(sess.level.name) : "🔁 错题复习"}</span><span>第 ${sess.i + 1}/${sess.pool.length} 题</span></div>
+      <div class="pyQText">${q.q}</div>
+      ${body}
+      <div class="pyFb" id="pyFb"></div>
+    </div>
+    <button class="btn ghost hidden" id="pyNextQ">下一题 ›</button>`;
+  show("pinyinQuiz", "✏️ 拼音练习");
+
+  let answered = false, picked = [];
+  const finish = (ok, mine) => {
+    if (answered) return; answered = true;
+    S.pinyin.rounds = (S.pinyin.rounds || 0) + 1;
+    if (ok) {
+      sess.right++;
+      S.pinyin.right[q.id] = (S.pinyin.right[q.id] || 0) + 1;
+      if (S.pinyin.wrong[q.id]) S.pinyin.wrong[q.id]--;   // 做对一次，错题本上减一
+      addCoins(2);
+    } else {
+      sess.wrongIds.push(q.id);
+      S.pinyin.wrong[q.id] = Math.min(3, (S.pinyin.wrong[q.id] || 0) + 1);
+    }
+    save();
+    const fb = $("#pyFb");
+    fb.className = `pyFb show ${ok ? "ok" : "no"}`;
+    fb.innerHTML = `<b>${ok ? "答对了 🎉 +2 🪙" : "再看看 —— " + esc(mine)}</b><div class="pyWhy">${q.why}</div>`;
+    $("#pyNextQ").classList.remove("hidden");
+    $("#pyNextQ").onclick = () => { sess.i++; paintPinyinQuiz(sess); };
+  };
+
+  if (q.type === "choice") {
+    $$("#scr-pinyinQuiz .pyOpt").forEach(b => b.onclick = () => {
+      if (answered) return;
+      const i = Number(b.dataset.i), ok = i === q.a;
+      b.classList.add(ok ? "right" : "wrong");
+      if (!ok) $$("#scr-pinyinQuiz .pyOpt")[q.a].classList.add("right");
+      finish(ok, `正确答案是「${String(q.options[q.a]).replace(/<[^>]+>/g, "")}」`);
+    });
+  } else if (q.type === "write") {
+    const submit = () => {
+      if (answered) return;
+      const v = $("#pyIn").value.trim().replace(/\s/g, "");
+      if (!v) return;
+      const ok = v === q.a;
+      $("#pyIn").disabled = true; $("#pyOk").classList.add("hidden");
+      finish(ok, `应该写「${q.a}」`);
+    };
+    $("#pyOk").onclick = submit;
+    $("#pyIn").onkeydown = e => { if (e.key === "Enter") submit(); };
+  } else {
+    const paintPicked = () => {
+      $("#pyPicked").innerHTML = picked.length ? picked.map(i => `<span class="pyChip on">${esc(q.items[i])}</span>`).join("") : '<span class="pyPh">按顺序点下面的字</span>';
+      $$("#scr-pinyinQuiz .pySortPool .pyChip").forEach((c, i) => c.classList.toggle("used", picked.includes(i)));
+    };
+    $$("#scr-pinyinQuiz .pySortPool .pyChip").forEach(c => c.onclick = () => {
+      if (answered) return;
+      const i = Number(c.dataset.i);
+      if (picked.includes(i)) return;
+      picked.push(i); paintPicked();
+      if (picked.length === q.items.length) {
+        const mine = picked.map(k => q.items[k]);
+        finish(mine.join("") === q.a.join(""), `正确顺序是 ${q.a.join(" → ")}`);
+      }
+    });
+    $("#pyUndo").onclick = () => { if (answered) return; picked.pop(); paintPicked(); };
+  }
+}
+
+function pinyinQuizDone(sess) {
+  const total = sess.pool.length, right = sess.right;
+  const passed = !!sess.level && right >= PY_PASS;
+  let newlyPassed = false;
+  if (sess.level) {
+    const st = pyS(sess.level.id);
+    st.plays++; st.best = Math.max(st.best || 0, right);
+    if (passed && !st.passed) { st.passed = true; newlyPassed = true; }
+  }
+  save();
+  if (newlyPassed) { addTicket(1, "拼音闯关通过一关"); grantChineseCard(); confetti(); sndWin(); }
+  if (right >= PY_PASS) rewardBalancedChinese();
+  logStudyEvent("pinyin", sess.level ? "闯关" : "错题复习", sess.level ? sess.level.name : "错题复习");
+  const idx = sess.level ? PINYIN_LEVELS.indexOf(sess.level) : -1;
+  const next = idx >= 0 ? PINYIN_LEVELS[idx + 1] : null;
+  $("#scr-pinyinQuiz").innerHTML = `
+    <div class="card" style="text-align:center">
+      <div style="font-size:52px">${right >= PY_PASS ? "🏆" : "💪"}</div>
+      <div style="font-size:20px;font-weight:800;color:#7a5a2a;margin:6px 0">这一轮答对 ${right}/${total}</div>
+      <div style="font-size:13px;color:#8d7a5c;line-height:1.75">
+        ${newlyPassed ? `<b>「${esc(sess.level.name)}」通关！</b>+1 🎡 转盘券${next ? `，下一关「${esc(next.name)}」已经解锁。` : "，六关全部走完啦，真厉害。"}`
+          : right >= PY_PASS ? "又稳稳过了一轮 ✓" : `答对 ${PY_PASS} 道就能通关，再来一轮就好 —— 错的题白白都记下了。`}
+        ${sess.wrongIds.length ? `<br>这一轮有 ${sess.wrongIds.length} 道进了错题本，下次会再见到它们。` : ""}
+      </div>
+      <div style="height:14px"></div>
+      <button class="btn" id="pyAgain">再练一轮</button>
+      <div style="height:8px"></div>
+      ${next && newlyPassed ? `<button class="btn ghost" id="pyGoNext">去第 ${idx + 2} 关：${esc(next.name)} ›</button><div style="height:8px"></div>` : ""}
+      <button class="btn ghost" id="pyBackHome">返回拼音闯关</button>
+    </div>`;
+  show("pinyinQuiz", "🎉 这一轮结束");
+  $("#pyAgain").onclick = () => startPinyinQuiz(sess.level);
+  if ($("#pyGoNext")) $("#pyGoNext").onclick = () => { goTab(renderPinyin, "pinyin"); go(() => renderPinyinLevel(next), "pinyin"); };
+  $("#pyBackHome").onclick = () => goTab(renderPinyin, "pinyin");
 }
 
 /* ================= 启动 ================= */

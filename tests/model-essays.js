@@ -5,7 +5,7 @@ const html=fs.readFileSync(ROOT+"/index.html","utf8").replace(/<script src="[^"]
 const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://nevergiveup0618.github.io/Chinese/",pretendToBeVisual:true});
 const w=dom.window,$=s=>w.document.querySelector(s),$$=s=>[...w.document.querySelectorAll(s)];
 w.AudioContext=function(){return{state:"running",resume(){},currentTime:0,destination:{},createOscillator:()=>({frequency:{},connect(){},start(){},stop(){}}),createGain:()=>({connect(){},gain:{exponentialRampToValueAtTime(){}}})}};
-for(const f of ["data.js","essay-library.js","check.js","app.js"]){const s=w.document.createElement("script");s.textContent=fs.readFileSync(ROOT+"/"+f,"utf8");w.document.body.appendChild(s)}
+for(const f of ["data.js","pinyin.js","essay-library.js","check.js","app.js"]){const s=w.document.createElement("script");s.textContent=fs.readFileSync(ROOT+"/"+f,"utf8");w.document.body.appendChild(s)}
 
 console.log("200篇原创作文库");
 const essays=w.MODEL_ESSAYS,cats=w.MODEL_ESSAY_CATEGORIES;

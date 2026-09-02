@@ -14,7 +14,7 @@ const w = dom.window, spoken = [];
 w.AudioContext = class { constructor(){ this.state="running"; this.currentTime=0; this.destination={}; } createOscillator(){ return {type:"",frequency:{value:0},connect(){},start(){},stop(){}}; } createGain(){ return {gain:{value:0,exponentialRampToValueAtTime(){}},connect(){}}; } };
 w.SpeechSynthesisUtterance = class { constructor(text){ this.text=text; } };
 w.speechSynthesis = { getVoices: () => [{ name:"Microsoft Xiaoxiao", lang:"zh-CN" }], cancel(){}, speak(u){ spoken.push(u); } };
-w.eval(["data.js", "check.js", "app.js"].map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\nwindow.__STOPS=STOPS;");
+w.eval(["data.js", "pinyin.js", "check.js", "app.js"].map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\nwindow.__STOPS=STOPS;");
 const $ = s => w.document.querySelector(s);
 
 console.log("白白贯穿作文旅程并用中文说话");

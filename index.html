@@ -44,6 +44,59 @@ body {
 .tab.on .ti { filter: none; transform: scale(1.1); }
 .tab.on .tn { color: #a06a2a; font-weight: 700; }
 
+
+/* ---- 🔤 拼音闯关 ---- */
+.pyHero { background: linear-gradient(135deg, #fff6e2, #f6ecd8); }
+.pyLevel { display: flex; align-items: center; gap: 12px; }
+.pyLevel .pyIco { font-size: 30px; width: 40px; text-align: center; }
+.pyLevel b { font-size: 15px; color: #6f572f; }
+.pyLevel .pyLvSub { font-size: 12px; color: #8d7a5c; margin-top: 3px; line-height: 1.5; }
+.pyLevel .pyLvMeta { font-size: 11px; color: #b0997a; margin-top: 4px; }
+.pyLevel .pyState { font-size: 18px; color: #c5a360; }
+.pyLevel.passed { background: rgba(232,245,225,.85); }
+.pyLevel.passed .pyState { color: #6da253; }
+.pyLevel.locked { opacity: .58; }
+.pyTeach { background: linear-gradient(135deg, #fffaf0, #fdf3e0); }
+.pyTeachHead { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+.pyTeachHead span { font-size: 32px; }
+.pyTeachHead b { font-size: 17px; color: #7a5a2a; display: block; }
+.pyTeachHead small { font-size: 12px; color: #8d7a5c; line-height: 1.55; display: block; margin-top: 3px; }
+.pyTeachBody { font-size: 14px; line-height: 1.85; color: #6b5637; }
+.pyTeachBody b { color: #b8781f; }
+.pyRow { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 16px; letter-spacing: 1px;
+  color: #a06a2a; background: rgba(255,255,255,.75); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.pyChant { background: rgba(255,247,229,.9); border-left: 4px solid #d9a441; border-radius: 10px;
+  padding: 11px 14px; margin: 9px 0; font-size: 14px; line-height: 1.95; color: #7a5a2a; }
+.pyBar { height: 7px; background: #f0e3ca; border-radius: 5px; overflow: hidden; margin: 4px 2px 12px; }
+.pyBar i { display: block; height: 100%; background: linear-gradient(90deg, #e8b95c, #c07a2c); transition: width .3s; }
+.pyQMeta { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #b0997a; margin-bottom: 12px; }
+.pyQText { font-size: 18px; font-weight: 700; line-height: 1.65; color: #6f572f; }
+.pyQText b { color: #c07a2c; font-size: 21px; letter-spacing: 1px; }
+.pyOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.pyOpt { border: 2px solid #ecdcbe; background: #fffdf8; border-radius: 14px; padding: 14px 8px;
+  font-size: 16px; font-weight: 700; color: #6f572f; line-height: 1.5; }
+.pyOpt.right { background: linear-gradient(135deg, #b6e3a0, #82c96a); color: #fff; border-color: #82c96a; }
+.pyOpt.wrong { background: linear-gradient(135deg, #f3b0b0, #e58080); color: #fff; border-color: #e58080; }
+.pyWrite { display: flex; gap: 10px; margin-top: 16px; }
+.pyWrite input { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; text-align: center; padding: 12px;
+  border-radius: 14px; border: 2px solid #ecdcbe; background: #fffdf8; color: #6f572f; }
+.pyWrite input:focus { outline: none; border-color: #d9a441; }
+.pySortPicked { min-height: 52px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  background: #fffdf8; border: 2px dashed #ecdcbe; border-radius: 14px; padding: 10px; margin-top: 16px; }
+.pySortPicked .pyPh { font-size: 12.5px; color: #b0997a; }
+.pySortPool { display: flex; flex-wrap: wrap; gap: 9px; margin: 12px 0; }
+.pyChip { border: 2px solid #ecdcbe; background: #fffdf8; border-radius: 13px; padding: 10px 16px;
+  font-size: 19px; font-weight: 700; color: #6f572f; }
+.pyChip.on { background: linear-gradient(135deg, #e8b95c, #c07a2c); color: #fff; border-color: transparent; }
+.pyChip.used { opacity: .3; }
+.pyFb { display: none; margin-top: 16px; padding: 13px 15px; border-radius: 14px; font-size: 13.5px; line-height: 1.7; }
+.pyFb.show { display: block; }
+.pyFb.ok { background: rgba(140,200,120,.16); color: #4d7d3a; }
+.pyFb.no { background: rgba(230,140,140,.14); color: #a85555; }
+.pyFb .pyWhy { margin-top: 6px; color: #6b5637; font-weight: 500; }
+.pyFb.ok .pyWhy { color: #4f6b42; }
+.hidden { display: none !important; }
+
 /* ---- 卡片 / 按钮 ---- */
 .card { background: rgba(255,252,245,.95); border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(140,110,70,.16); margin-bottom: 14px; }
 .btn { display: block; width: 100%; border: none; border-radius: 16px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #d9a441, #c07a2c); box-shadow: 0 4px 12px rgba(190,130,50,.35); transition: transform .1s; }
@@ -445,6 +498,9 @@ body {
     <section id="scr-home" class="screen"></section>
     <section id="scr-reading" class="screen"></section>
     <section id="scr-reader" class="screen"></section>
+    <section id="scr-pinyin" class="screen"></section>
+    <section id="scr-pinyinLevel" class="screen"></section>
+    <section id="scr-pinyinQuiz" class="screen"></section>
     <section id="scr-passport" class="screen"></section>
     <section id="scr-map" class="screen"></section>
     <section id="scr-stop" class="screen"></section>
@@ -473,6 +529,7 @@ body {
   <nav id="tabbar">
     <button class="tab on" data-tab="home"><span class="ti">🏕️</span><span class="tn">营地</span></button>
     <button class="tab" data-tab="reading"><span class="ti">📖</span><span class="tn">阅读</span></button>
+    <button class="tab" data-tab="pinyin"><span class="ti">🔤</span><span class="tn">拼音</span></button>
     <button class="tab" data-tab="map"><span class="ti">🗺️</span><span class="tn">寻宝</span></button>
     <button class="tab" data-tab="idea"><span class="ti">💡</span><span class="tn">脑洞</span></button>
     <button class="tab" data-tab="gems"><span class="ti">💎</span><span class="tn">宝库</span></button>
@@ -482,6 +539,7 @@ body {
 
 <script src="audio/baibai/manifest.js"></script>
 <script src="data.js"></script>
+<script src="pinyin.js"></script>
 <script src="essay-library.js"></script>
 <script src="check.js"></script>
 <script src="app.js"></script>

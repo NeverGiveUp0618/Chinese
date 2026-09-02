@@ -8,7 +8,7 @@ const w=dom.window;
 w.Audio=function(){return{play:()=>Promise.resolve(),pause(){}}};
 w.AudioContext=function(){return{state:"running",resume(){},currentTime:0,destination:{},createOscillator:()=>({frequency:{},connect(){},start(){},stop(){}}),createGain:()=>({connect(){},gain:{exponentialRampToValueAtTime(){}}})}};
 w.SpeechSynthesisUtterance=function(t){this.text=t}; w.speechSynthesis={cancel(){},speak(){},getVoices:()=>[]};
-for(const f of ["audio/baibai/manifest.js","data.js","check.js","app.js"]){const s=w.document.createElement("script");s.textContent=fs.readFileSync(DIR+"/"+f,"utf8");w.document.body.appendChild(s);}
+for(const f of ["audio/baibai/manifest.js","data.js","pinyin.js","check.js","app.js"]){const s=w.document.createElement("script");s.textContent=fs.readFileSync(DIR+"/"+f,"utf8");w.document.body.appendChild(s);}
 const $=s=>w.document.querySelector(s), $$=s=>[...w.document.querySelectorAll(s)], S=()=>w.eval("S");
 
 console.log("阅读探险完整闭环");
