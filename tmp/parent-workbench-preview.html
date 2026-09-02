@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ddd}iframe{display:block;border:0;width:100%;height:100%}</style>
+<script>
+const state={
+  streak:5,lastDay:"2026-07-15",daily:{date:"2026-07-15",quests:1,ideas:1,gems:1,bonus:true},stops:{},tools:{},remixes:[],gear:{head:"",hand:"",back:""},checkins:{"2026-07-15":true},testMode:false,
+  gems:[
+    {txt:"桂林的山像一个个刚出锅的绿色大馒头，一直排到天边。",tool:"simile",from:"桂林",d:"2026-07-15",stars:3,kind:"quest",prompt:"站在漓江边，用比喻写出一座座山的样子。"},
+    {txt:"如果李白有手机，他一定先拍月亮，再发一句：今晚的月光不要钱。",tool:"idea",from:"脑洞",d:"2026-07-14",stars:2,kind:"idea",prompt:"如果给李白一部手机，他会做什么？"},
+    {txt:"风像一个调皮的孩子，从背后推着我一路往前跑。",tool:"simile",from:"宝物变身·北京",d:"2026-07-13",stars:3,kind:"remix",prompt:"把原句换成「比喻」写法",sourceTxt:"今天的风很大。"}
+  ],
+  essays:{e1:{paras:["我最想推荐的地方是桂林。","桂林的山像一个个绿色的大馒头，一个挨着一个排到天边。","米粉端上来时滋啦一声，香味直往鼻子里钻。","如果你也喜欢山水和美食，就来桂林看看吧。"],done:true,score:0,reviewed:false,comment:""}}
+};
+localStorage.setItem("treasureWriting_v1",JSON.stringify(state));
+</script>
+<iframe id="preview" src="../index.html"></iframe>
+<script>
+preview.onload=()=>setTimeout(()=>{
+  const w=preview.contentWindow;
+  if(location.search.includes("focuscheck")) {
+    const checks=[];
+    const record=(name,el)=>checks.push([name,w.document.activeElement!==el,w.document.activeElement.id||w.document.activeElement.tagName]);
+    w.eval("renderWrite(STOPS[0],0)");
+    setTimeout(()=>{
+      record("进入寻宝写作",w.document.querySelector("#writeArea"));
+      w.eval("renderIdea()"); w.document.querySelector("#iStart").click();
+      record("展开脑洞输入区",w.document.querySelector("#scr-idea #writeArea"));
+      w.eval("parentOK=false;renderParent()");
+      record("进入家长密码页",w.document.querySelector("#pGate"));
+      w.eval("parentOK=true;renderReviewOne('e1')");
+      record("进入作文批阅页",w.document.querySelector("#cmtArea"));
+      preview.remove();
+      document.body.innerHTML=`<main style="font:16px system-ui;padding:28px;background:#fffaf0;min-height:100vh"><h1>真实 Chrome 键盘聚焦检查</h1>${checks.map(x=>`<p style="padding:14px;border-radius:12px;background:${x[1]?'#e9f7e8':'#fee'}">${x[1]?'✅':'❌'} ${x[0]}：活动元素 ${x[2]}</p>`).join("")}<h2>${checks.every(x=>x[1])?'全部通过':'存在自动聚焦'}</h2></main>`;
+    },350);
+    return;
+  }
+  w.eval("parentOK=true;navStack=[renderParent];renderParent();document.querySelector('#pReview').click()");
+  if(location.search.includes("detail")) setTimeout(()=>{
+    if(location.search.includes("airesult")) {
+      w.sessionStorage.setItem("twAiReviewToken_v1","preview-only");
+      w.fetch=async()=>({ok:true,status:200,json:async()=>({ok:true,review:{
+        highlights:["“绿色的大馒头”把山的形状写得很具体，孩子自己的画面感很鲜明。"],
+        checks:["可以请孩子自己读一遍，看看“一个个”和“一个挨着一个”是否都想保留。"],
+        suggestion:"下一次只补一句米粉的颜色，让读者看得更清楚。",
+        rewrite:{original:"米粉端上来时滋啦一声。",suggested:"雪白的米粉刚端上来，热卤水就滋啦一声浇了下去。"}
+      }})});
+    }
+    w.document.querySelector("#scr-review .actRow").click();
+    if(location.search.includes("airesult")) setTimeout(()=>w.document.querySelector("#scr-reviewOne .aiGenerate").click(),180);
+  },200);
+},250);
+</script>

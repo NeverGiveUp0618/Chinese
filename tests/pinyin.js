@@ -149,5 +149,39 @@ ok($(".pyFb").classList.contains(q2.items.join("") === q2.a.join("") ? "ok" : "n
 ok(sawWrite, "第六关抽到过看拼音写词语");
 ok(w.eval("S.testMode") === true, "测试模式下六关都能直接进（方便家长预览）");
 
+
+console.log("— 🪙 奖励对接对账 —");
+w.eval("S.daily={date:todayStr(),quests:0,readings:0,ideas:0,gems:0,pinyin:0,bonus:false};S.pinyin.levels={};S.pinyin.wrong={};save();");
+w.localStorage.setItem("sharedWallet_v1", JSON.stringify({ coins: 0, tickets: 0 }));
+w.eval("W=loadWallet();updateCoinBox();");
+w.eval("localStorage.removeItem('sharedSubjectBalance_v1');localStorage.removeItem('sharedCardDaily_v1');");
+ok("★ 每日计数里有拼音这一项", w.eval("'pinyin' in S.daily"));
+ok("★ 做完一轮拼音也算完成今天的探险（和读1篇/练笔1次等价）",
+  w.eval("(function(){S.daily.pinyin=1;return taskDone().t1})()") === true);
+w.eval("S.daily.pinyin=0;");
+click($("[data-tab='pinyin']"));
+click($("#scr-pinyin .pyLevel[data-lv='p1']"));
+click($("#pyStart"));
+let g3 = 0;
+while ($(".pyQText") && g3++ < 15) {
+  const q = LV.flatMap(l => l.quiz).find(x => x.q === $(".pyQText").innerHTML);
+  if (!q) break;
+  click($$(".pyOpt")[q.a]);
+  if ($("#pyNextQ") && !$("#pyNextQ").classList.contains("hidden")) click($("#pyNextQ")); else break;
+}
+ok("★ 一轮拼音让今日探险章到手（+20金币 +1转盘券 +连续记录）",
+  w.eval("S.daily.pinyin") === 1 && w.eval("S.daily.bonus") === true && w.eval("Object.keys(S.checkins).length") >= 1);
+const wallet = JSON.parse(w.localStorage.getItem("sharedWallet_v1"));
+ok("★ 拼音的金币进了三科共享钱包", wallet.coins >= 20 + 10 * 2);
+ok("★ 通关送的转盘券 + 探险章的转盘券都到账", wallet.tickets >= 2);
+ok("★ 触发了三科均衡奖励（语文当天已达标）",
+  JSON.parse(w.localStorage.getItem("sharedSubjectBalance_v1")).cn === true);
+ok("★ 通关送出白白探险卡（去英语收藏册点亮）",
+  JSON.parse(w.localStorage.getItem("sharedCardDaily_v1")).chinese >= 1);
+ok("拼音学习事件写进了学习档案", w.eval(`(S.studyArchive[todayStr()]||[]).some(e=>e.module==='pinyin')`));
+ok("★ 家长周报统计里有拼音这一项", fs.readFileSync(CN + "/app.js", "utf8").includes("拼音闯关 <b>${weekEvents.filter(e=>e.module==='pinyin').length}"));
+ok("★ 拼音的学习时长有自己的计时模块", w.eval(`studyModuleFor("pinyinQuiz")`) === "pinyin");
+ok("结算页把拿到的奖励写清楚了", $("#scr-pinyinQuiz").textContent.includes("每道 +2"));
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail ? 1 : 0);

@@ -29,7 +29,7 @@ const AI_DEVICE_TOKEN_KEY = "twAiDeviceToken_v1";
 function defState() {
   return {
     streak: 0, lastDay: "",
-    daily: { date: todayStr(), quests: 0, readings: 0, ideas: 0, gems: 0, bonus: false },
+    daily: { date: todayStr(), quests: 0, readings: 0, ideas: 0, gems: 0, pinyin: 0, bonus: false },
     stops: {},      // stopId -> {read:bool, done:[questIdx], stars:{questIdx:n}}
     tools: {},      // toolId -> {learned:bool, used:n, best:0}
     gems: [],       // 宝库：{txt, tool, from, d}
@@ -396,7 +396,9 @@ function updateWritingBuddy(host, n) {
 /* ---------------- 每日任务 ---------------- */
 function taskDone() {
   const readingDay = dayNumber(todayStr()) % 2 === 0;
-  const focused = readingDay ? S.daily.readings >= 1 : (S.daily.quests >= 1 || S.daily.ideas >= 1);
+  /* 拼音闯关是第三块内容，做完一轮（10题）和「读 1 篇」「练笔 1 次」等价，
+     否则只做拼音的那天首页永远显示任务没完成，也拿不到探险章。 */
+  const focused = (readingDay ? S.daily.readings >= 1 : (S.daily.quests >= 1 || S.daily.ideas >= 1)) || S.daily.pinyin >= 1;
   return {
     t1: focused, t2: focused, t3: focused
   };
@@ -2038,7 +2040,7 @@ function renderReport() {
     </div>
     <div class="card">
       <div class="sectionTitle" style="margin:0 0 8px">📅 本周学习档案</div>
-      <div style="font-size:13px;color:#6a5a42;line-height:1.9">完成阅读 <b>${weekEvents.filter(e=>e.module==='reading').length}</b> 篇 · 写作训练 <b>${weekEvents.filter(e=>e.module==='writing').length}</b> 次 · 完整作文 <b>${weekEvents.filter(e=>e.module==='essay').length}</b> 篇</div>
+      <div style="font-size:13px;color:#6a5a42;line-height:1.9">完成阅读 <b>${weekEvents.filter(e=>e.module==='reading').length}</b> 篇 · 拼音闯关 <b>${weekEvents.filter(e=>e.module==='pinyin').length}</b> 轮 · 写作训练 <b>${weekEvents.filter(e=>e.module==='writing').length}</b> 次 · 完整作文 <b>${weekEvents.filter(e=>e.module==='essay').length}</b> 篇</div>
       <div style="margin-top:7px">${weekEvents.length?weekEvents.slice(-10).reverse().map(e=>`<div style="font-size:11px;color:#715e41;padding:5px 0;border-top:1px dashed #eadcc3">${e.date.slice(5)} · ${e.type}《${esc(e.title)}》</div>`).join(""):"<div style='font-size:11px;color:#a08a68'>本周还没有完成记录</div>"}</div>
       <div style="font-size:11px;color:#9a8667;margin-top:5px">档案记录完成过什么，不按时长或数量排名；用于家长了解孩子这一周把时间花在了哪里。</div>
     </div>
@@ -2392,7 +2394,8 @@ function pinyinQuizDone(sess) {
   }
   save();
   if (newlyPassed) { addTicket(1, "拼音闯关通过一关"); grantChineseCard(); confetti(); sndWin(); }
-  if (right >= PY_PASS) rewardBalancedChinese();
+  /* 走站内统一的每日闭环：计数 → 今日探险章（+20金币+1转盘券+连续记录）→ 三科均衡奖励 */
+  bump("pinyin");
   logStudyEvent("pinyin", sess.level ? "闯关" : "错题复习", sess.level ? sess.level.name : "错题复习");
   const idx = sess.level ? PINYIN_LEVELS.indexOf(sess.level) : -1;
   const next = idx >= 0 ? PINYIN_LEVELS[idx + 1] : null;
@@ -2404,6 +2407,7 @@ function pinyinQuizDone(sess) {
         ${newlyPassed ? `<b>「${esc(sess.level.name)}」通关！</b>+1 🎡 转盘券${next ? `，下一关「${esc(next.name)}」已经解锁。` : "，六关全部走完啦，真厉害。"}`
           : right >= PY_PASS ? "又稳稳过了一轮 ✓" : `答对 ${PY_PASS} 道就能通关，再来一轮就好 —— 错的题白白都记下了。`}
         ${sess.wrongIds.length ? `<br>这一轮有 ${sess.wrongIds.length} 道进了错题本，下次会再见到它们。` : ""}
+        <br><span style="color:#a08b67">做对 ${right} 道 · 每道 +2 🪙${newlyPassed ? " · 通关 +1 🎡" : ""}${S.daily.bonus ? " · 今日探险章已到手" : ""}</span>
       </div>
       <div style="height:14px"></div>
       <button class="btn" id="pyAgain">再练一轮</button>
