@@ -2315,7 +2315,7 @@ function paintPinyinQuiz(sess) {
   }
   $("#scr-pinyinQuiz").innerHTML = `
     <div class="pyBar"><i style="width:${sess.i / sess.pool.length * 100}%"></i></div>
-    <div class="card pyQ">
+    <div class="card pyQ" data-qid="${q.id}">
       <div class="pyQMeta"><span>${sess.level ? sess.level.icon + " " + esc(sess.level.name) : "🔁 错题复习"}</span><span>第 ${sess.i + 1}/${sess.pool.length} 题</span></div>
       <div class="pyQText">${q.q}</div>
       ${body}

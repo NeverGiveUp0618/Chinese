@@ -20,6 +20,9 @@ for (const f of ["data.js", "pinyin.js", "check.js", "app.js"]) {
 const $ = s => w.document.querySelector(s);
 const $$ = s => [...w.document.querySelectorAll(s)];
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+/* ⚠️ 别再用题面文本反查题目：两道排序题曾经题面一字不差，反查会拿错对象、偶发红。
+   题卡上带 data-qid，直接按 id 取。 */
+const curQ = () => { const el = w.document.querySelector(".pyQ[data-qid]"); return el ? LV.flatMap(l => l.quiz).find(x => x.id === el.dataset.qid) : null; };
 const LV = w.eval("PINYIN_LEVELS");
 
 console.log("— 内容体检 —");
@@ -49,6 +52,10 @@ ok(badQ.length === 0, "全部题目结构合法" + (badQ.length ? "：" + badQ.j
 if (badQ.length) badQ.forEach(x => console.log("    · " + x));
 /* 内容里绝不能出现直引号，会截断 JS 字符串 —— 全站老规矩 */
 ok(!fs.readFileSync(CN + "/pinyin.js", "utf8").split("\n").some(l => /q:\s*"[^"]*“|”/.test(l)), "正文没有用会出事的引号");
+/* ⚠️ 两道排序题曾经题面一字不差：孩子会看到两道长得一模一样的题，
+   测试按题面反查也会拿错对象（偶发红）。 */
+const qTexts = LV.flatMap(l => l.quiz).map(q => q.q);
+ok(new Set(qTexts).size === qTexts.length, "★ 没有两道题的题面一字不差");
 ok(LV[2].teach.includes("有 a 别放过") && LV[3].teach.includes("脱下帽子敬个礼"), "★ 标调歌和 ü 去点口诀都写进了讲解卡");
 ok(LV.some(l => l.quiz.some(q => q.type === "write")) && LV.some(l => l.quiz.some(q => q.type === "sort")), "★ 高阶关有看拼音写词语和音序排序题");
 ok(!JSON.stringify(LV).includes("听一听") && !JSON.stringify(LV).includes("点击播放"), "★ 没有听音题（微信里发音不可靠，这是刻意的）");
@@ -74,8 +81,7 @@ while ($$(".pyOpt").length && guard++ < 15) {
   const cur = w.eval("(function(){return null})()");
   const opts = $$(".pyOpt");
   // 正确项 = 当前题在数据里的 a
-  const qText = $(".pyQText").innerHTML;
-  const q = LV.flatMap(l => l.quiz).find(x => x.q === qText);
+  const q = curQ();
   click(opts[q.a]);
   ok($(".pyFb").classList.contains("ok"), "答对判定正确（" + q.id + "）");
   if ($("#pyNextQ")) click($("#pyNextQ"));
@@ -93,7 +99,7 @@ w.eval("S.pinyin.wrong={}; S.pinyin.levels={}; save();");
 click($("[data-tab='pinyin']"));
 click($("#scr-pinyin .pyLevel[data-lv='p1']"));
 click($("#pyStart"));
-const wrongQ = LV.flatMap(l => l.quiz).find(x => x.q === $(".pyQText").innerHTML);
+const wrongQ = curQ();
 click($$(".pyOpt")[(wrongQ.a + 1) % 4]);
 ok($(".pyFb").classList.contains("no"), "答错判定正确");
 ok($(".pyFb").textContent.includes(wrongQ.why.replace(/<[^>]+>/g, "")).valueOf() || $(".pyFb").innerHTML.includes(wrongQ.why), "★ 答错立刻讲为什么");
@@ -101,14 +107,14 @@ ok($$(".pyOpt.right").length === 1, "答错时把正确答案标出来");
 ok(w.eval(`S.pinyin.wrong['${wrongQ.id}']`) === 1, "★ 错题进了错题本");
 click($("#pyNextQ"));
 while ($("#pyNextQ") && $$(".pyOpt").length && guard++ < 40) {
-  const q = LV.flatMap(l => l.quiz).find(x => x.q === $(".pyQText").innerHTML);
+  const q = curQ();
   click($$(".pyOpt")[q.a]); click($("#pyNextQ"));
 }
 click($("#pyBackHome"));
 ok(!!$("#pyReview"), "★ 首页出现错题复习入口");
 click($("#pyReview"));
 ok($("#scr-pinyinQuiz").textContent.includes("错题复习"), "错题复习模式能进");
-const rq = LV.flatMap(l => l.quiz).find(x => x.q === $(".pyQText").innerHTML);
+const rq = curQ();
 ok(rq.id === wrongQ.id, "★ 复习出的正是刚才做错的那道");
 click($$(".pyOpt")[rq.a]);
 ok(w.eval(`S.pinyin.wrong['${wrongQ.id}']`) === 0, "★ 做对一次，错题本上减一");
@@ -120,7 +126,7 @@ click($("#scr-pinyin .pyLevel[data-lv='p6']"));
 click($("#pyStart"));
 let sawWrite = false, g2 = 0;
 while (g2++ < 12 && $(".pyQText")) {
-  const q = LV[5].quiz.find(x => x.q === $(".pyQText").innerHTML);
+  const q = curQ();
   if (!q) break;
   if (q.type === "write") {
     sawWrite = true;
@@ -164,7 +170,7 @@ click($("#scr-pinyin .pyLevel[data-lv='p1']"));
 click($("#pyStart"));
 let g3 = 0;
 while ($(".pyQText") && g3++ < 15) {
-  const q = LV.flatMap(l => l.quiz).find(x => x.q === $(".pyQText").innerHTML);
+  const q = curQ();
   if (!q) break;
   click($$(".pyOpt")[q.a]);
   if ($("#pyNextQ") && !$("#pyNextQ").classList.contains("hidden")) click($("#pyNextQ")); else break;
