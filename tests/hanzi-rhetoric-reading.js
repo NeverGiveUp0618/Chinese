@@ -33,7 +33,7 @@ ok(units.length === 8, "部编版四上 8 个单元齐全");
 ok(hzAll.length === 112, `生字题库共 ${hzAll.length} 题`);
 ok(new Set(hzAll.map(q => q.id)).size === hzAll.length, "全部生字题 id 唯一");
 ok(hzAll.every(q => q.why && q.why.length >= 6), "每道生字题都有清晰解析");
-ok(hzAll.every(q => q.kind === "write" ? (typeof q.ans === "string" && q.ans.length >= 2) : (Array.isArray(q.o) && q.o.length === 4 && q.a >= 0 && q.a < 4 && new Set(q.o).size === 4)), "生字题型与四选项无重复全部合法");
+ok(hzAll.every(q => q.kind === "write" ? (typeof q.ans === "string" && q.ans.length >= 2 && Array.isArray(q.pool) && q.pool.length === 6 && [...q.ans].every(c => q.pool.includes(c))) : (Array.isArray(q.o) && q.o.length === 4 && q.a >= 0 && q.a < 4 && new Set(q.o).size === 4)), "生字题型、点选字池与四选项全部合法");
 ok(!fs.readFileSync(CN + "/hanzi.js", "utf8").includes("Audio("), "生字模块不依赖听音，微信稳定可用");
 
 console.log("\n② 生字闯关流程 + SRS 错字复习 + 奖励对账");
@@ -53,7 +53,14 @@ for (let i = 0; i < 10; i++) {
   const wantRight = i !== 0;
   if (!wantRight) wrongId = qid;
   if (q.kind === "write") {
-    $("#hzWriteIn").value = wantRight ? q.ans : "错字";
+    ok(!$("#scr-hanziQuiz input"), "拼词语题不弹手机键盘，采用点选字块");
+    const tileEls = $$("#hzTiles .hzTile");
+    if (wantRight) {
+      for (const ch of [...q.ans]) tileEls.find(el => el.dataset.ch === ch).click();
+    } else {
+      const wrongTiles = tileEls.filter(el => !q.ans.includes(el.dataset.ch));
+      wrongTiles[0].click(); wrongTiles[1].click();
+    }
     $("#hzWriteOk").click();
   } else {
     const idx = wantRight ? q.a : (q.a + 1) % 4;

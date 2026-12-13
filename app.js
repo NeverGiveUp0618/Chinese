@@ -2540,7 +2540,8 @@ function startHanziQuiz(unit) {
 function drawHanziQ(sess) {
   if (sess.i >= sess.pool.length) return hanziQuizDone(sess);
   const q = sess.pool[sess.i];
-  const kindLabel = { write: "看拼音写词语", choice: "形近字辨析", typo: "火眼金睛找错字", poly: "多音字定音" }[q.kind] || "生字练习";
+  const kindLabel = { write: "看拼音拼词语", choice: "形近字辨析", typo: "火眼金睛找错字", poly: "多音字定音" }[q.kind] || "生字练习";
+  const tiles = q.kind === "write" ? shuffle((q.pool && q.pool.length ? q.pool : [...q.ans]).slice()) : [];
   $("#scr-hanziQuiz").innerHTML = `
     <div class="card" data-qid="${q.id}">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2550,8 +2551,10 @@ function drawHanziQ(sess) {
       <div class="readingQuestion">${esc(q.q)}</div>
       ${q.sub ? `<div style="font-size:12px;color:#9a835f;margin:-4px 0 10px">提示：${esc(q.sub)}</div>` : ""}
       ${q.kind === "write" ? `
-        <input id="hzWriteIn" class="writingField" style="min-height:46px;padding:10px 12px;font-size:18px;letter-spacing:2px" placeholder="点这里输入正确词语" autocomplete="off">
-        <button class="btn" id="hzWriteOk" style="margin-top:10px">提交词语</button>
+        <div style="font-size:12px;color:#9a835f;text-align:center">点选下面正确的字拼成词语（点已选的字可撤回）：</div>
+        <div class="hzSlots" id="hzSlots">${[...q.ans].map((_, i) => `<button type="button" class="hzSlot" data-slot="${i}"></button>`).join("")}</div>
+        <div class="hzTileGrid" id="hzTiles">${tiles.map((ch, i) => `<button type="button" class="hzTile" data-tidx="${i}" data-ch="${esc(ch)}">${esc(ch)}</button>`).join("")}</div>
+        <button class="btn" id="hzWriteOk" disabled>确认组词</button>
       ` : q.o.map((x, i) => `<button class="readOpt hzOpt" data-opt="${i}">${String.fromCharCode(65 + i)}. ${esc(x)}</button>`).join("")}
       <div id="hzFb"></div>
     </div>`;
@@ -2571,14 +2574,39 @@ function drawHanziQ(sess) {
   }
 
   if (q.kind === "write") {
-    const goCheck = () => {
-      const val = ($("#hzWriteIn").value || "").trim().replace(/\s+/g, "");
-      if (!val) { toast("先输入词语再提交哦"); return; }
-      $("#hzWriteIn").disabled = true; $("#hzWriteOk").disabled = true;
-      finish(val === q.ans, q.ans);
+    const need = [...q.ans].length;
+    const picked = []; // 存储 tiles 的下标
+    let locked = false;
+    function syncSlots() {
+      $$("#hzSlots .hzSlot").forEach((el, i) => {
+        const ti = picked[i];
+        el.textContent = ti !== undefined ? tiles[ti] : "";
+        el.classList.toggle("filled", ti !== undefined);
+      });
+      $$("#hzTiles .hzTile").forEach((el, i) => el.classList.toggle("used", picked.includes(i)));
+      $("#hzWriteOk").disabled = locked || picked.length < need;
+    }
+    $$("#hzTiles .hzTile").forEach(btn => btn.onclick = () => {
+      if (locked || picked.length >= need) return;
+      const ti = +btn.dataset.tidx;
+      if (picked.includes(ti)) return;
+      picked.push(ti); sndSoft(); syncSlots();
+    });
+    $$("#hzSlots .hzSlot").forEach(slot => slot.onclick = () => {
+      if (locked) return;
+      const si = +slot.dataset.slot;
+      if (si < picked.length) { picked.splice(si, 1); sndSoft(); syncSlots(); }
+    });
+    $("#hzWriteOk").onclick = () => {
+      if (locked || picked.length < need) return;
+      locked = true;
+      const val = picked.map(i => tiles[i]).join("");
+      const ok = val === q.ans;
+      $$("#hzTiles .hzTile").forEach(x => x.disabled = true);
+      $$("#hzSlots .hzSlot").forEach(x => { x.disabled = true; x.classList.add(ok ? "right" : "try"); });
+      $("#hzWriteOk").disabled = true;
+      finish(ok, q.ans);
     };
-    $("#hzWriteOk").onclick = goCheck;
-    $("#hzWriteIn").onkeydown = e => { if (e.key === "Enter") goCheck(); };
   } else {
     $$("#scr-hanziQuiz .hzOpt").forEach(b => b.onclick = () => {
       $$("#scr-hanziQuiz .hzOpt").forEach(x => x.disabled = true);
