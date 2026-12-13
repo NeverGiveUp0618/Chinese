@@ -483,6 +483,13 @@ body {
 .coinFly { position: fixed; font-size: 21px; font-weight: 800; color: #c08a2a; z-index: 98; pointer-events: none; animation: flyUp 1s ease-out forwards; }
 @keyframes flyUp { to { transform: translateY(-70px); opacity: 0; } }
 .readingItem,.stamp,.gearItem,.workItem{content-visibility:auto;contain-intrinsic-size:160px}
+.readOrigToggle{width:100%;border:1.5px dashed #d7b97c;background:#fffaf0;color:#865d28;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;text-align:left}
+.readOrigBox{background:#fffdf7;border:1px solid #ead8b5;border-radius:12px;padding:10px 12px;margin-bottom:12px;max-height:240px;overflow:auto;font-size:13px;line-height:1.8;color:#5a4a33}
+.readOrigPara{padding:5px 8px;border-radius:8px;margin-bottom:6px}
+.readOrigPara.hit{background:#fff1c9;border-left:3px solid #d4902a;font-weight:600}
+.examTipBox{margin-top:8px;padding:8px 10px;border-radius:10px;background:#f2f8ec;color:#4a6f35;font-size:12px;line-height:1.65}
+.rhFormulaBox{background:linear-gradient(135deg,#fff8e8,#f8f0ff);border:1.5px solid #e4cfa0;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.7;color:#6c4f24}
+.hzTag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#f5ecff;color:#6d4aa0;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -501,6 +508,12 @@ body {
     <section id="scr-pinyin" class="screen"></section>
     <section id="scr-pinyinLevel" class="screen"></section>
     <section id="scr-pinyinQuiz" class="screen"></section>
+    <section id="scr-hanzi" class="screen"></section>
+    <section id="scr-hanziUnit" class="screen"></section>
+    <section id="scr-hanziQuiz" class="screen"></section>
+    <section id="scr-rhetoric" class="screen"></section>
+    <section id="scr-rhetoricLevel" class="screen"></section>
+    <section id="scr-rhetoricQuiz" class="screen"></section>
     <section id="scr-passport" class="screen"></section>
     <section id="scr-map" class="screen"></section>
     <section id="scr-stop" class="screen"></section>
@@ -540,6 +553,9 @@ body {
 <script src="audio/baibai/manifest.js"></script>
 <script src="data.js"></script>
 <script src="pinyin.js"></script>
+<script src="hanzi.js"></script>
+<script src="rhetoric.js"></script>
+<script src="exam-reading.js"></script>
 <script src="essay-library.js"></script>
 <script src="check.js"></script>
 <script src="app.js"></script>
