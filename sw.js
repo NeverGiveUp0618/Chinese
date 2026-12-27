@@ -8,8 +8,8 @@
  * ⭐ 唯独白白语音 mp3 仍走缓存优先：内容基本不变，网络优先只会拖慢说话、白耗流量。
  *    换了语音要重跑合成脚本，届时 bump 一次 CACHE 名即可整体换掉。
  */
-const CACHE = "treasure-writing-v51";
-const CORE = ["./", "./index.html", "./data.js", "./pinyin.js", "./hanzi.js", "./rhetoric.js", "./sentence.js", "./classics.js", "./exam-reading.js", "./essay-library.js", "./check.js", "./app.js", "./manifest.json", "./audio/baibai/manifest.js", "./assets/baibai-base.png"];
+const CACHE = "treasure-writing-v52";
+const CORE = ["./", "./index.html", "./data.js", "./pinyin.js", "./hanzi.js", "./rhetoric.js", "./sentence.js", "./classics.js", "./exam-reading.js", "./essay-library.js", "./grades/g4b.js", "./grades/g5a.js", "./grades/g5b.js", "./grades/g6a.js", "./grades/g6b.js", "./check.js", "./app.js", "./manifest.json", "./audio/baibai/manifest.js", "./assets/baibai-base.png"];
 const TIMEOUT = 1500;
 const isAudio = url => /\.mp3$/i.test(new URL(url).pathname);
 
