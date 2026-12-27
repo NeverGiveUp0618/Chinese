@@ -29,7 +29,7 @@ const AI_DEVICE_TOKEN_KEY = "twAiDeviceToken_v1";
 function defState() {
   return {
     streak: 0, lastDay: "",
-    daily: { date: todayStr(), quests: 0, readings: 0, ideas: 0, gems: 0, pinyin: 0, hanzi: 0, rhetoric: 0, bonus: false },
+    daily: { date: todayStr(), quests: 0, readings: 0, ideas: 0, gems: 0, pinyin: 0, hanzi: 0, rhetoric: 0, sentence: 0, classics: 0, mock: 0, bonus: false },
     stops: {},      // stopId -> {read:bool, done:[questIdx], stars:{questIdx:n}}
     tools: {},      // toolId -> {learned:bool, used:n, best:0}
     gems: [],       // 宝库：{txt, tool, from, d}
@@ -48,6 +48,9 @@ function defState() {
     pinyin: { levels: {}, right: {}, wrong: {}, rounds: 0 },  // 🔤 拼音闯关：每关最好成绩 + 错题本
     hanzi: { units: {}, srs: {}, right: {}, wrong: {}, rounds: 0 }, // 📝 四上生字过关 + SRS 错字复习
     rhetoric: { levels: {}, right: {}, wrong: {}, rounds: 0 }, // ✨ 修辞道场
+    sentence: { levels: {}, right: {}, wrong: {}, rounds: 0 }, // 🛠️ 句式工坊
+    classics: { levels: {}, right: {}, wrong: {}, rounds: 0 }, // 📜 古诗积累馆
+    mocks: [], // ⚡ 今晚10分钟模考记录
     testMode: false // 家长测试模式：全部解锁，给孩子用前记得关掉
   };
 }
@@ -65,6 +68,9 @@ S.modelDrafts = S.modelDrafts || {};
 S.pinyin = Object.assign({ levels: {}, right: {}, wrong: {}, rounds: 0 }, S.pinyin || {});
 S.hanzi = Object.assign({ units: {}, srs: {}, right: {}, wrong: {}, rounds: 0 }, S.hanzi || {});
 S.rhetoric = Object.assign({ levels: {}, right: {}, wrong: {}, rounds: 0 }, S.rhetoric || {});
+S.sentence = Object.assign({ levels: {}, right: {}, wrong: {}, rounds: 0 }, S.sentence || {});
+S.classics = Object.assign({ levels: {}, right: {}, wrong: {}, rounds: 0 }, S.classics || {});
+S.mocks = Array.isArray(S.mocks) ? S.mocks : [];
 S.daily = Object.assign(defState().daily, S.daily || {});
 if (S.daily.date !== todayStr()) S.daily = defState().daily;
 function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
@@ -75,7 +81,7 @@ function logStudyEvent(module, type, title) {
   if (!a.some(x=>x.module===module&&x.type===type&&x.title===title)) a.push({module,type,title});
   save();
 }
-function timeFor(date) { return Object.assign({reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0},S.timeLog[date]||{}); }
+function timeFor(date) { return Object.assign({reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0,sentence:0,classics:0,mock:0},S.timeLog[date]||{}); }
 function fmtTime(sec) { const m=Math.round((Number(sec)||0)/60); return m<1?"不足1分钟":m+"分钟"; }
 
 /* ---------------- 共享钱包（跨科目） ---------------- */
@@ -266,6 +272,9 @@ function studyModuleFor(id) {
   if (["pinyin","pinyinLevel","pinyinQuiz"].includes(id)) return "pinyin";
   if (["hanzi","hanziUnit","hanziQuiz"].includes(id)) return "hanzi";
   if (["rhetoric","rhetoricLevel","rhetoricQuiz"].includes(id)) return "rhetoric";
+  if (["sentence","sentenceLevel","sentenceQuiz"].includes(id)) return "sentence";
+  if (["classics","classicsLevel","classicsQuiz"].includes(id)) return "classics";
+  if (id === "mock") return "mock";
   if (["map","stop","cards","write","idea","tools","teach","gems","remix","done"].includes(id)) return "writing";
   if (["essay","essayWrite"].includes(id)) return "essay";
   return "";
@@ -274,7 +283,7 @@ function touchStudy() { if (activeStudyModule) studyActiveUntil=Date.now()+60000
 function flushStudyTime(force) {
   const now=Date.now(), sec=Math.min(15,Math.max(0,(now-studyTickAt)/1000)); studyTickAt=now;
   if (!activeStudyModule || (!force && document.hidden) || now>studyActiveUntil || !sec) return;
-  const d=S.timeLog[todayStr()]||(S.timeLog[todayStr()]={reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0}); if(d[activeStudyModule]===undefined)d[activeStudyModule]=0; d[activeStudyModule]+=sec;
+  const d=S.timeLog[todayStr()]||(S.timeLog[todayStr()]={reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0,sentence:0,classics:0,mock:0}); if(d[activeStudyModule]===undefined)d[activeStudyModule]=0; d[activeStudyModule]+=sec;
   try { localStorage.setItem(LS_KEY,JSON.stringify(S)); } catch(e) {}
 }
 const ROOT_TABS = { home: "home", reading: "reading", pinyin: "pinyin", map: "map", idea: "idea", gems: "gems" };
@@ -404,7 +413,7 @@ function taskDone() {
   const readingDay = dayNumber(todayStr()) % 2 === 0;
   /* 拼音闯关是第三块内容，做完一轮（10题）和「读 1 篇」「练笔 1 次」等价，
      否则只做拼音的那天首页永远显示任务没完成，也拿不到探险章。 */
-  const focused = (readingDay ? S.daily.readings >= 1 : (S.daily.quests >= 1 || S.daily.ideas >= 1)) || S.daily.pinyin >= 1 || S.daily.hanzi >= 1 || S.daily.rhetoric >= 1;
+  const focused = (readingDay ? S.daily.readings >= 1 : (S.daily.quests >= 1 || S.daily.ideas >= 1)) || S.daily.pinyin >= 1 || S.daily.hanzi >= 1 || S.daily.rhetoric >= 1 || S.daily.sentence >= 1 || S.daily.classics >= 1 || S.daily.mock >= 1;
   return {
     t1: focused, t2: focused, t3: focused
   };
@@ -462,30 +471,35 @@ function renderHome() {
       <button class="wardrobeBridge" id="goEnglishWardrobe">🪙 ${W.coins} 金币 · 去英语给白白挑披风 →</button>
     </div>
 
-    <div class="sectionTitle">📋 今日探险（约 15 分钟）</div>
-    <div class="card">
-      <div class="taskRow ${d.t1 ? "done" : ""}" id="dailyMain" role="button" style="cursor:pointer">
-        <span class="tIcon">${plan.icon}</span><span class="tName"><b>${plan.title}</b><small style="display:block;font-weight:500;margin-top:3px">${plan.action}</small></span><span class="tProg">${d.t1 ? "✓" : "开始 ›"}</span>
+    <div class="card sprintCard">
+      <h3>⚡ 今晚 10 分钟高效提分</h3>
+      <p>12 题智能组卷（生字 + 句式 + 修辞 + 古诗积累），优先抽错题，交卷一眼看清薄弱点！</p>
+      <button class="btn" id="goMock">⚡ 开始今晚 10 分钟模考 →</button>
+      <div class="taskRow ${d.t1 ? "done" : ""}" id="dailyMain" role="button" style="cursor:pointer;margin-top:8px;padding-bottom:2px">
+        <span class="tIcon">${plan.icon}</span><span class="tName"><b>今日探险 · ${plan.title}</b><small style="display:block;font-weight:500;margin-top:2px">${plan.action}（约 15 分钟）</small></span><span class="tProg">${d.t1 ? "✓ 已达标" : "开始 ›"}</span>
       </div>
-      <div style="font-size:12px;color:#9a8668;line-height:1.65;padding:10px 4px 2px">${plan.detail}<br>明天自动换成${plan.reading ? "写作寻宝日" : "阅读侦探日"}，不把阅读和作文一起堆给你。</div>
     </div>
 
-    <div class="card nextPrize" id="goPassport">
-      <div class="nextPrizeIcon">📔</div><div style="flex:1"><b>下一份收获</b><small>${target}</small><small>${stampTarget}</small></div><span>▶</span>
-    </div>
-
-    <button class="btn" id="goNext">🗺️ 继续寻宝：${nextStop.icon} ${nextStop.name} →</button>
-    <div style="height:12px"></div>
+    <div class="sectionTitle">🎯 提分基础专区（哪弱练哪）</div>
     <div class="homeGrid">
-      <div class="card" id="goReading"><div class="hIcon">📖</div><div class="hName">阅读探险</div><div class="hSub">读—找依据—考场精读</div></div>
+      <div class="card" id="goSentence"><div class="hIcon">🛠️</div><div class="hName">句式工坊</div><div class="hSub">9关(上6+下3) · 已过 ${stMastered()}/${typeof SENTENCE_LEVELS!=="undefined"?SENTENCE_LEVELS.length:9}</div></div>
+      <div class="card" id="goRhetoric"><div class="hIcon">✨</div><div class="hName">修辞道场</div><div class="hSub">7关 · 已过 ${rhMastered()}/${typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7}</div></div>
+      <div class="card" id="goClassics"><div class="hIcon">📜</div><div class="hName">古诗积累</div><div class="hSub">6关 · 已过 ${clMastered()}/${typeof CLASSICS_LEVELS!=="undefined"?CLASSICS_LEVELS.length:6}</div></div>
       <div class="card" id="goHanzi"><div class="hIcon">📝</div><div class="hName">生字过关</div><div class="hSub">四上8单元 · 已过 ${hzMastered()}/${typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8}${hzDueList().length?` · 待复习${hzDueList().length}`:""}</div></div>
-      <div class="card" id="goRhetoric"><div class="hIcon">✨</div><div class="hName">修辞道场</div><div class="hSub">七关 · 已过 ${rhMastered()}/${typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7}</div></div>
-      <div class="card" id="goPinyin"><div class="hIcon">🔤</div><div class="hName">拼音闯关</div><div class="hSub">六关 · 已过 ${pyMastered()}/${PINYIN_LEVELS.length}</div></div>
+      <div class="card" id="goReading"><div class="hIcon">📖</div><div class="hName">阅读探险</div><div class="hSub">考场精读 + 200篇</div></div>
+      <div class="card" id="goPinyin"><div class="hIcon">🔤</div><div class="hName">拼音闯关</div><div class="hSub">6关 · 已过 ${pyMastered()}/${PINYIN_LEVELS.length}</div></div>
+    </div>
+
+    <div style="height:12px"></div>
+    <div class="sectionTitle">✍️ 写作与宝库专区</div>
+    <button class="btn ghost" id="goNext" style="margin-bottom:10px">🗺️ 继续寻宝：${nextStop.icon} ${nextStop.name} →</button>
+    <div class="homeGrid">
       <div class="card" id="goIdea"><div class="hIcon">💡</div><div class="hName">脑洞任务</div><div class="hSub">随便写，没有对错</div></div>
       <div class="card" id="goGems"><div class="hIcon">💎</div><div class="hName">我的宝库</div><div class="hSub">${ownCount} 件原创${aiCount ? ` · ${aiCount} 条 AI 灵感` : ""}</div></div>
       <div class="card" id="goTools"><div class="hIcon">🧰</div><div class="hName">六件法宝</div><div class="hSub">已学会 ${learned}/6</div></div>
       <div class="card" id="goModels"><div class="hIcon">📚</div><div class="hName">原创作文库</div><div class="hSub">200篇 · 看思路 · 填空改写</div></div>
       <div class="card ${S.gems.length >= 2 ? "transferReady" : ""}" id="goEssay"><div class="hIcon">✍️</div><div class="hName">把宝物写成作文</div><div class="hSub">${S.gems.length ? `带 ${S.gems.length} 句素材去写` : "先寻宝，周末再来组装"}</div></div>
+      <div class="card" id="goPassport"><div class="hIcon">📔</div><div class="hName">探险护照</div><div class="hSub">下一份收获：${stampTarget.slice(0, 12)}${stampTarget.length > 12 ? "…" : ""}</div></div>
     </div>
     <div style="height:10px"></div>
     <div style="text-align:center;font-size:11px;color:#b0997a;padding:8px" id="parentLink">家长设置</div>`;
@@ -500,8 +514,11 @@ function renderHome() {
     ev.stopPropagation();
     location.href = "https://nevergiveup0618.github.io/English/";
   };
+  $("#goMock").onclick = () => go(startMockExam, "home");
   $("#goNext").onclick = () => go(() => renderStop(nextStop), "map");
   $("#dailyMain").onclick = () => plan.reading ? go(renderReading, "reading") : go(() => renderStop(nextStop), "map");
+  $("#goSentence").onclick = () => go(renderSentence, "home");
+  $("#goClassics").onclick = () => go(renderClassics, "home");
   $("#goReading").onclick = () => go(renderReading, "reading");
   $("#goHanzi").onclick = () => go(renderHanzi, "home");
   $("#goRhetoric").onclick = () => go(renderRhetoric, "home");
@@ -2046,7 +2063,7 @@ function renderReport() {
   const todayTime=timeFor(todayStr());
   const now=new Date(), monday=new Date(now); monday.setDate(now.getDate()-((now.getDay()+6)%7));
   const weekKeys=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");});
-  const weekTime=weekKeys.reduce((a,k)=>{const t=timeFor(k);a.reading+=t.reading;a.writing+=t.writing;a.essay+=t.essay;a.pinyin+=t.pinyin||0;a.hanzi+=t.hanzi||0;a.rhetoric+=t.rhetoric||0;return a;},{reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0});
+  const weekTime=weekKeys.reduce((a,k)=>{const t=timeFor(k);a.reading+=t.reading;a.writing+=t.writing;a.essay+=t.essay;a.pinyin+=t.pinyin||0;a.hanzi+=t.hanzi||0;a.rhetoric+=t.rhetoric||0;a.sentence+=t.sentence||0;a.classics+=t.classics||0;a.mock+=t.mock||0;return a;},{reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0,sentence:0,classics:0,mock:0});
   const weekEvents=weekKeys.flatMap(k=>(S.studyArchive[k]||[]).map(e=>Object.assign({date:k},e)));
   const recentArchive=Array.from({length:7},(_,i)=>{const d=new Date(Date.now()-i*864e5),k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return{k,time:timeFor(k),events:S.studyArchive[k]||[]};});
   const skillNames={detail:"信息提取",infer:"原因推断",vocab:"联系上下文解词",rhetoric:"修辞手法赏析",main:"中心理解"};
@@ -2061,20 +2078,23 @@ function renderReport() {
       <div class="sectionTitle" style="margin:0 0 8px">⏱️ 有效学习时长</div>
       <div style="font-size:11px;color:#9a8667;line-height:1.6;margin-bottom:8px">只统计页面在前台且最近有点击、答题或输入的时间；放着不动不会一直计时。</div>
       <div class="passportStats"><div><b>${fmtTime(todayTime.reading)}</b><small>今日阅读</small></div><div><b>${fmtTime(todayTime.writing)}</b><small>今日写作训练</small></div><div><b>${fmtTime(todayTime.essay)}</b><small>今日完整作文</small></div></div>
-      <div class="sectionTitle" style="font-size:12px;margin-top:10px">本周三个模块</div>
-      ${[["📖","阅读探险",weekTime.reading],["📝","生字过关",weekTime.hanzi],["✨","修辞道场",weekTime.rhetoric],["🔤","拼音闯关",weekTime.pinyin],["✏️","写作训练",weekTime.writing],["📝","完整作文",weekTime.essay]].map(x=>`<div class="taskRow"><span class="tIcon">${x[0]}</span><span class="tName">${x[1]}</span><span class="tProg">${fmtTime(x[2])}</span></div>`).join("")}
-      <div style="text-align:right;font-size:12px;color:#7a5a2a;margin-top:8px"><b>本周合计：${fmtTime(weekTime.reading+weekTime.hanzi+weekTime.rhetoric+weekTime.pinyin+weekTime.writing+weekTime.essay)}</b></div>
-      <div style="font-size:12px;color:#7a5a2a;margin-top:6px">📝 生字过关：已通过 <b>${hzMastered()}/${typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8}</b> 单元 · 待复习生字 <b>${hzDueList().length}</b> 个</div>
+      <div class="sectionTitle" style="font-size:12px;margin-top:10px">本周各模块时长</div>
+      ${[["⚡","10分钟模考",weekTime.mock],["🛠️","句式工坊",weekTime.sentence],["📜","古诗积累",weekTime.classics],["📝","生字过关",weekTime.hanzi],["✨","修辞道场",weekTime.rhetoric],["📖","阅读探险",weekTime.reading],["🔤","拼音闯关",weekTime.pinyin],["✏️","写作训练",weekTime.writing],["📝","完整作文",weekTime.essay]].map(x=>`<div class="taskRow"><span class="tIcon">${x[0]}</span><span class="tName">${x[1]}</span><span class="tProg">${fmtTime(x[2])}</span></div>`).join("")}
+      <div style="text-align:right;font-size:12px;color:#7a5a2a;margin-top:8px"><b>本周合计：${fmtTime(weekTime.mock+weekTime.sentence+weekTime.classics+weekTime.reading+weekTime.hanzi+weekTime.rhetoric+weekTime.pinyin+weekTime.writing+weekTime.essay)}</b></div>
+      <div style="font-size:12px;color:#7a5a2a;margin-top:6px">🛠️ 句式工坊：已通过 <b>${stMastered()}/${typeof SENTENCE_LEVELS!=="undefined"?SENTENCE_LEVELS.length:9}</b> 关 · 错题本还剩 <b>${stWrongList().length}</b> 道</div>
+      <div style="font-size:12px;color:#7a5a2a;margin-top:4px">📜 古诗积累：已通过 <b>${clMastered()}/${typeof CLASSICS_LEVELS!=="undefined"?CLASSICS_LEVELS.length:6}</b> 关 · 错题本还剩 <b>${clWrongList().length}</b> 道</div>
+      <div style="font-size:12px;color:#7a5a2a;margin-top:4px">⚡ 10分钟模考：累计完成 <b>${(S.mocks||[]).length}</b> 次${(S.mocks||[]).length?` · 最近 <b>${S.mocks[S.mocks.length-1].score}/${S.mocks[S.mocks.length-1].total}</b>`:""}</div>
+      <div style="font-size:12px;color:#7a5a2a;margin-top:4px">📝 生字过关：已通过 <b>${hzMastered()}/${typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8}</b> 单元 · 待复习生字 <b>${hzDueList().length}</b> 个</div>
       <div style="font-size:12px;color:#7a5a2a;margin-top:4px">✨ 修辞道场：已通过 <b>${rhMastered()}/${typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7}</b> 关 · 错题本还剩 <b>${rhWrongList().length}</b> 道</div>
       <div style="font-size:12px;color:#7a5a2a;margin-top:4px">🔤 拼音闯关：已通过 <b>${pyMastered()}/${PINYIN_LEVELS.length}</b> 关 · 错题本还剩 <b>${pyWrongList().length}</b> 道</div>
     </div>
     <div class="card">
       <div class="sectionTitle" style="margin:0 0 8px">🗓️ 每日学习档案（最近7天）</div>
-      ${recentArchive.map(x=>{const total=x.time.reading+x.time.hanzi+x.time.rhetoric+x.time.pinyin+x.time.writing+x.time.essay;return `<div style="padding:9px 0;border-bottom:1px dashed #eadcc3"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px;color:#795c32">${x.k}${x.k===todayStr()?" · 今天":""}</b><span style="font-size:11px;color:#a08a68">${fmtTime(total)}</span></div><div style="font-size:10px;color:#9a8667;margin-top:3px">阅读 ${fmtTime(x.time.reading)} · 生字 ${fmtTime(x.time.hanzi)} · 修辞 ${fmtTime(x.time.rhetoric)} · 拼音 ${fmtTime(x.time.pinyin)} · 写作训练 ${fmtTime(x.time.writing)} · 作文 ${fmtTime(x.time.essay)}</div><div style="font-size:11px;color:#6d5b40;line-height:1.6;margin-top:3px">${x.events.length?x.events.map(e=>`${e.type}《${esc(e.title)}》`).join(" · "):"这天还没有完成记录"}</div></div>`;}).join("")}
+      ${recentArchive.map(x=>{const total=(x.time.mock||0)+(x.time.sentence||0)+(x.time.classics||0)+x.time.reading+x.time.hanzi+x.time.rhetoric+x.time.pinyin+x.time.writing+x.time.essay;return `<div style="padding:9px 0;border-bottom:1px dashed #eadcc3"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px;color:#795c32">${x.k}${x.k===todayStr()?" · 今天":""}</b><span style="font-size:11px;color:#a08a68">${fmtTime(total)}</span></div><div style="font-size:10px;color:#9a8667;margin-top:3px">模考 ${fmtTime(x.time.mock||0)} · 句式 ${fmtTime(x.time.sentence||0)} · 古诗 ${fmtTime(x.time.classics||0)} · 阅读 ${fmtTime(x.time.reading)} · 生字 ${fmtTime(x.time.hanzi)} · 修辞 ${fmtTime(x.time.rhetoric)} · 拼音 ${fmtTime(x.time.pinyin)} · 写作 ${fmtTime(x.time.writing)} · 作文 ${fmtTime(x.time.essay)}</div><div style="font-size:11px;color:#6d5b40;line-height:1.6;margin-top:3px">${x.events.length?x.events.map(e=>`${e.type}《${esc(e.title)}》`).join(" · "):"这天还没有完成记录"}</div></div>`;}).join("")}
     </div>
     <div class="card">
       <div class="sectionTitle" style="margin:0 0 8px">📅 本周学习档案</div>
-      <div style="font-size:13px;color:#6a5a42;line-height:1.9">完成阅读 <b>${weekEvents.filter(e=>e.module==='reading').length}</b> 篇 · 生字过关 <b>${weekEvents.filter(e=>e.module==='hanzi').length}</b> 轮 · 修辞道场 <b>${weekEvents.filter(e=>e.module==='rhetoric').length}</b> 轮 · 拼音闯关 <b>${weekEvents.filter(e=>e.module==='pinyin').length}</b> 轮 · 写作训练 <b>${weekEvents.filter(e=>e.module==='writing').length}</b> 次 · 完整作文 <b>${weekEvents.filter(e=>e.module==='essay').length}</b> 篇</div>
+      <div style="font-size:13px;color:#6a5a42;line-height:1.9">模考 <b>${weekEvents.filter(e=>e.module==='mock').length}</b> 次 · 句式工坊 <b>${weekEvents.filter(e=>e.module==='sentence').length}</b> 轮 · 古诗积累 <b>${weekEvents.filter(e=>e.module==='classics').length}</b> 轮 · 阅读 <b>${weekEvents.filter(e=>e.module==='reading').length}</b> 篇 · 生字 <b>${weekEvents.filter(e=>e.module==='hanzi').length}</b> 轮 · 修辞 <b>${weekEvents.filter(e=>e.module==='rhetoric').length}</b> 轮 · 拼音 <b>${weekEvents.filter(e=>e.module==='pinyin').length}</b> 轮 · 写作 <b>${weekEvents.filter(e=>e.module==='writing').length}</b> 次 · 作文 <b>${weekEvents.filter(e=>e.module==='essay').length}</b> 篇</div>
       <div style="margin-top:7px">${weekEvents.length?weekEvents.slice(-10).reverse().map(e=>`<div style="font-size:11px;color:#715e41;padding:5px 0;border-top:1px dashed #eadcc3">${e.date.slice(5)} · ${e.type}《${esc(e.title)}》</div>`).join(""):"<div style='font-size:11px;color:#a08a68'>本周还没有完成记录</div>"}</div>
       <div style="font-size:11px;color:#9a8667;margin-top:5px">档案记录完成过什么，不按时长或数量排名；用于家长了解孩子这一周把时间花在了哪里。</div>
     </div>
@@ -2774,6 +2794,369 @@ function rhetoricQuizDone(sess) {
   $("#rhAgain").onclick = () => startRhetoricQuiz(sess.level);
   if ($("#rhGoNext")) $("#rhGoNext").onclick = () => { go(renderRhetoric, "home"); go(() => renderRhetoricLevel(next), "home"); };
   $("#rhBackHome").onclick = () => go(renderRhetoric, "home");
+}
+
+/* ================= 🛠️ 句式工坊（四上期末 6 关 + 四下寒假 3 关） ================= */
+function stS(id) { return S.sentence.levels[id] || (S.sentence.levels[id] = { best: 0, passed: false, plays: 0 }); }
+function stMastered() { return typeof SENTENCE_LEVELS !== "undefined" ? SENTENCE_LEVELS.filter(l => stS(l.id).passed).length : 0; }
+function stWrongList() {
+  if (typeof SENTENCE_LEVELS === "undefined") return [];
+  const out = [];
+  SENTENCE_LEVELS.forEach(l => l.quiz.forEach(q => { if ((S.sentence.wrong[q.id] || 0) > 0) out.push({ level: l, q }); }));
+  return out;
+}
+
+function renderSentence() {
+  if (typeof SENTENCE_LEVELS === "undefined") return;
+  const done = stMastered(), wrong = stWrongList();
+  const nextLv = SENTENCE_LEVELS.find(l => !stS(l.id).passed) || SENTENCE_LEVELS[0];
+  $("#scr-sentence").innerHTML = `
+    <div class="card readingHero" style="background:linear-gradient(135deg,#fff5f2,#f0faf8)">
+      <div style="display:flex;align-items:center;gap:12px">${buddyAvatar("", 70)}<div><b style="font-size:18px;color:#b4432a">句式工坊</b><div style="font-size:12px;color:#7a6352;line-height:1.6">四上 6 关期末冲刺 + 四下 3 关寒假预习，口诀卡 + 纯点选，高效攻克句式丢分点！</div></div></div>
+      <div class="readingStats"><span><b>${done}/${SENTENCE_LEVELS.length}</b>关已过</span><span><b>${SENTENCE_TOTAL}</b>道题</span><span><b>${wrong.length}</b>道错题</span></div>
+    </div>
+    ${wrong.length ? `<div class="card nextPrize" id="stReview" style="background:#fff4df"><div class="nextPrizeIcon">🔁</div><div style="flex:1"><b>句式错题本（${wrong.length} 道待攻克）</b><small>专练易错句式，做对一次自动减一</small></div><span>▶</span></div>` : ""}
+    <div class="card nextPrize" id="stNext"><div class="nextPrizeIcon">${nextLv.icon}</div><div style="flex:1"><b>${done < SENTENCE_LEVELS.length ? `推荐修炼：${nextLv.name}` : "九大句式全通啦，随时进考场实战"}</b><small>${esc(nextLv.sub)}</small></div><span>▶</span></div>
+    ${SENTENCE_LEVELS.map(l => {
+      const st = stS(l.id);
+      const isDown = l.term.includes("四下");
+      return `<div class="card readingItem ${st.passed ? "done" : ""}" data-st-lv="${l.id}" style="cursor:pointer">
+        <div style="display:flex;align-items:center;gap:11px"><span style="font-size:30px">${l.icon}</span><div style="flex:1"><b style="font-size:15px;color:#6f572f">${esc(l.name)}</b><span class="termBadge ${isDown ? "down" : "up"}">${esc(l.term)}</span><div style="font-size:11px;color:#9a835f;margin-top:2px">${esc(l.sub)}</div><div class="readingMeta"><span>${l.quiz.length}题</span>${st.plays ? `<span>最好 ${st.best}/10</span>` : "<span>待挑战</span>"}</div></div><span style="font-size:18px;color:${st.passed ? "#6da253" : "#c5a360"}">${st.passed ? "✓" : "▶"}</span></div>
+      </div>`;
+    }).join("")}`;
+  $$("#scr-sentence [data-st-lv]").forEach(c => c.onclick = () => {
+    const l = SENTENCE_LEVELS.find(x => x.id === c.dataset.stLv);
+    if (l) go(() => renderSentenceLevel(l), "home");
+  });
+  $("#stNext").onclick = () => go(() => renderSentenceLevel(nextLv), "home");
+  if ($("#stReview")) $("#stReview").onclick = () => go(() => startSentenceQuiz(null), "home");
+  show("sentence", "🛠️ 句式工坊");
+}
+
+function renderSentenceLevel(l) {
+  const st = stS(l.id);
+  $("#scr-sentenceLevel").innerHTML = `
+    <div class="card">
+      <div style="font-size:19px;font-weight:800;color:#b4432a;margin-bottom:8px">${l.icon} ${esc(l.name)}<span class="termBadge ${l.term.includes("四下") ? "down" : "up"}">${esc(l.term)}</span></div>
+      <div class="rhFormulaBox"><b>🏆 速记口诀公式：</b><br>${esc(l.formula)}</div>
+      ${l.cards.map(c => `<div style="background:#fffaf0;border:1px solid #ead8b5;border-radius:12px;padding:10px 12px;margin-bottom:8px"><b style="font-size:14px;color:#7a5a2a;display:block;margin-bottom:4px">${esc(c.t)}</b><div style="font-size:13px;color:#5f4d35;line-height:1.7;white-space:pre-line">${esc(c.b)}</div></div>`).join("")}
+      <div style="font-size:12px;color:#9a835f;margin:8px 0 12px">一轮 10 题（80% 基础 + 20% 拔高），答对 8 题通关并送 🎟️ 1 张转盘券${st.plays ? ` · 历史最好 ${st.best}/10` : ""}</div>
+      <button class="btn" id="stStart">开始本关实战 →</button>
+    </div>`;
+  $("#stStart").onclick = () => go(() => startSentenceQuiz(l), "home");
+  show("sentenceLevel", l.icon + " " + l.name);
+}
+
+function startSentenceQuiz(level) {
+  let pool;
+  if (level) {
+    const bad = shuffle(level.quiz.filter(q => (S.sentence.wrong[q.id] || 0) > 0));
+    const rest = shuffle(level.quiz.filter(q => !(S.sentence.wrong[q.id] > 0)));
+    pool = bad.concat(rest).slice(0, 10);
+  } else {
+    pool = shuffle(stWrongList().map(x => x.q)).slice(0, 10);
+    if (!pool.length) { toast("太棒了，句式错题本已经清空！"); return renderSentence(); }
+  }
+  drawSentenceQ({ level, pool, i: 0, score: 0 });
+}
+
+function drawSentenceQ(sess) {
+  if (sess.i >= sess.pool.length) return sentenceQuizDone(sess);
+  const q = sess.pool[sess.i];
+  $("#scr-sentenceQuiz").innerHTML = `
+    <div class="card" data-qid="${q.id}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div><span class="hzTag">🛠️ ${sess.level ? esc(sess.level.name) : "句式错题复测"}</span>${q.hard ? `<span class="hardBadge">🌟 拔高</span>` : ""}</div>
+        <span style="font-size:12px;color:#9a835f">第 ${sess.i + 1}/${sess.pool.length} 题 · 已对 ${sess.score}</span>
+      </div>
+      <div class="readingQuestion">${esc(q.q)}</div>
+      ${q.o.map((x, i) => `<button class="readOpt stOpt" data-opt="${i}">${String.fromCharCode(65 + i)}. ${esc(x)}</button>`).join("")}
+      <div id="stFb"></div>
+    </div>`;
+  show("sentenceQuiz", "🛠️ 句式实战");
+  $$("#scr-sentenceQuiz .stOpt").forEach(b => b.onclick = () => {
+    $$("#scr-sentenceQuiz .stOpt").forEach(x => x.disabled = true);
+    const ok = +b.dataset.opt === q.a;
+    S.sentence.rounds = (S.sentence.rounds || 0) + 1;
+    if (ok) {
+      sess.score++;
+      S.sentence.right[q.id] = (S.sentence.right[q.id] || 0) + 1;
+      if (S.sentence.wrong[q.id]) S.sentence.wrong[q.id]--;
+      b.classList.add("right"); sndGood(); confetti(4);
+    } else {
+      S.sentence.wrong[q.id] = Math.min(3, (S.sentence.wrong[q.id] || 0) + 1);
+      b.classList.add("try");
+      $$("#scr-sentenceQuiz .stOpt")[q.a].classList.add("right");
+      sndSoft();
+    }
+    save();
+    $("#stFb").innerHTML = `
+      <div class="evidenceBox" style="${ok ? "" : "background:#fff5df;color:#8a6b37"}">
+        <b>${ok ? "✅ 掌握得很稳！" : "💡 看解析，记住口诀不踩坑："}</b><br>${esc(q.why)}
+      </div>
+      <button class="btn" id="stNextQ" style="margin-top:10px">${sess.i + 1 < sess.pool.length ? "下一题 →" : "看本轮成绩 →"}</button>`;
+    $("#stNextQ").onclick = () => { sess.i++; drawSentenceQ(sess); };
+  });
+}
+
+function sentenceQuizDone(sess) {
+  const total = sess.pool.length, pass = sess.score >= Math.ceil(total * 0.8);
+  let newlyPassed = false;
+  if (sess.level) {
+    const st = stS(sess.level.id);
+    st.plays++; st.best = Math.max(st.best, sess.score);
+    if (pass && !st.passed) { st.passed = true; newlyPassed = true; addTicket(1, "句式通关：" + sess.level.name); }
+  }
+  const coins = Math.max(5, sess.score * 2);
+  addCoins(coins);
+  bump("sentence");
+  logStudyEvent("sentence", sess.level ? "句式闯关" : "错题复习", sess.level ? sess.level.name : "句式错题复习");
+  save(); sndWin(); confetti(pass ? 12 : 6);
+  const idx = sess.level ? SENTENCE_LEVELS.indexOf(sess.level) : -1;
+  const next = idx >= 0 ? SENTENCE_LEVELS[idx + 1] : null;
+  $("#scr-sentenceQuiz").innerHTML = `
+    <div class="card" style="text-align:center">
+      ${buddyAvatar("", 86)}
+      <div style="font-size:21px;font-weight:800;color:#b4432a;margin-top:6px">${pass ? "句式达人！本关通过！" : "练完这一轮，句式更稳啦"}</div>
+      <div style="font-size:15px;color:#6f572f;margin:8px 0">答对 <b>${sess.score}/${total}</b> 题 · 🪙 +${coins} 金币${newlyPassed ? " · 🎟️ +1 转盘券" : ""}</div>
+      <button class="btn" id="stAgain">再来一轮</button><div style="height:8px"></div>
+      ${next && newlyPassed ? `<button class="btn ghost" id="stGoNext">去下一关：${esc(next.name)} ›</button><div style="height:8px"></div>` : ""}
+      <button class="btn ghost" id="stBackHome">返回句式工坊</button>
+    </div>`;
+  show("sentenceQuiz", "🎉 句式结算");
+  $("#stAgain").onclick = () => startSentenceQuiz(sess.level);
+  if ($("#stGoNext")) $("#stGoNext").onclick = () => { go(renderSentence, "home"); go(() => renderSentenceLevel(next), "home"); };
+  $("#stBackHome").onclick = () => go(renderSentence, "home");
+}
+
+/* ================= 📜 古诗积累馆（古诗/日积月累/高频词/小古文/书信） ================= */
+function clS(id) { return S.classics.levels[id] || (S.classics.levels[id] = { best: 0, passed: false, plays: 0 }); }
+function clMastered() { return typeof CLASSICS_LEVELS !== "undefined" ? CLASSICS_LEVELS.filter(l => clS(l.id).passed).length : 0; }
+function clWrongList() {
+  if (typeof CLASSICS_LEVELS === "undefined") return [];
+  const out = [];
+  CLASSICS_LEVELS.forEach(l => l.quiz.forEach(q => { if ((S.classics.wrong[q.id] || 0) > 0) out.push({ level: l, q }); }));
+  return out;
+}
+
+function renderClassics() {
+  if (typeof CLASSICS_LEVELS === "undefined") return;
+  const done = clMastered(), wrong = clWrongList();
+  const nextLv = CLASSICS_LEVELS.find(l => !clS(l.id).passed) || CLASSICS_LEVELS[0];
+  $("#scr-classics").innerHTML = `
+    <div class="card readingHero" style="background:linear-gradient(135deg,#fff8ec,#fdf2f6)">
+      <div style="display:flex;align-items:center;gap:12px">${buddyAvatar("", 70)}<div><b style="font-size:18px;color:#8e3255">古诗积累馆</b><div style="font-size:12px;color:#7a606c;line-height:1.6">四上 9 首必背古诗 + 日积月累 + 园地高频词 + 小古文 + 书信格式，期末送分题全拿满！</div></div></div>
+      <div class="readingStats"><span><b>${done}/${CLASSICS_LEVELS.length}</b>关已过</span><span><b>${CLASSICS_TOTAL}</b>道题</span><span><b>${wrong.length}</b>道错题</span></div>
+    </div>
+    ${wrong.length ? `<div class="card nextPrize" id="clReview" style="background:#fff4df"><div class="nextPrizeIcon">🔁</div><div style="flex:1"><b>古诗积累错题本（${wrong.length} 道待攻克）</b><small>专练易错字和古今异义，做对自动减一</small></div><span>▶</span></div>` : ""}
+    <div class="card nextPrize" id="clNext"><div class="nextPrizeIcon">${nextLv.icon}</div><div style="flex:1"><b>${done < CLASSICS_LEVELS.length ? `推荐背练：${nextLv.name}` : "六大积累全通啦，期末稳稳拿分"}</b><small>${esc(nextLv.sub)}</small></div><span>▶</span></div>
+    ${CLASSICS_LEVELS.map(l => {
+      const st = clS(l.id);
+      return `<div class="card readingItem ${st.passed ? "done" : ""}" data-cl-lv="${l.id}" style="cursor:pointer">
+        <div style="display:flex;align-items:center;gap:11px"><span style="font-size:30px">${l.icon}</span><div style="flex:1"><b style="font-size:15px;color:#6f572f">${esc(l.name)}</b><span class="termBadge up">${esc(l.term)}</span><div style="font-size:11px;color:#9a835f;margin-top:2px">${esc(l.sub)}</div><div class="readingMeta"><span>${l.quiz.length}题</span>${st.plays ? `<span>最好 ${st.best}/10</span>` : "<span>待挑战</span>"}</div></div><span style="font-size:18px;color:${st.passed ? "#6da253" : "#c5a360"}">${st.passed ? "✓" : "▶"}</span></div>
+      </div>`;
+    }).join("")}`;
+  $$("#scr-classics [data-cl-lv]").forEach(c => c.onclick = () => {
+    const l = CLASSICS_LEVELS.find(x => x.id === c.dataset.clLv);
+    if (l) go(() => renderClassicsLevel(l), "home");
+  });
+  $("#clNext").onclick = () => go(() => renderClassicsLevel(nextLv), "home");
+  if ($("#clReview")) $("#clReview").onclick = () => go(() => startClassicsQuiz(null), "home");
+  show("classics", "📜 古诗积累馆");
+}
+
+function renderClassicsLevel(l) {
+  const st = clS(l.id);
+  $("#scr-classicsLevel").innerHTML = `
+    <div class="card">
+      <div style="font-size:19px;font-weight:800;color:#8e3255;margin-bottom:8px">${l.icon} ${esc(l.name)}</div>
+      <div class="rhFormulaBox"><b>🏆 抢分口诀：</b><br>${esc(l.formula)}</div>
+      ${l.cards.map(c => `<div style="background:#fffaf0;border:1px solid #ead8b5;border-radius:12px;padding:10px 12px;margin-bottom:8px"><b style="font-size:14px;color:#7a5a2a;display:block;margin-bottom:4px">${esc(c.t)}</b><div style="font-size:13px;color:#5f4d35;line-height:1.75;white-space:pre-line">${esc(c.b)}</div></div>`).join("")}
+      <div style="font-size:12px;color:#9a835f;margin:8px 0 12px">一轮 10 题，答对 8 题通关并送 🎟️ 1 张转盘券${st.plays ? ` · 历史最好 ${st.best}/10` : ""}</div>
+      <button class="btn" id="clStart">开始本关检测 →</button>
+    </div>`;
+  $("#clStart").onclick = () => go(() => startClassicsQuiz(l), "home");
+  show("classicsLevel", l.icon + " " + l.name);
+}
+
+function startClassicsQuiz(level) {
+  let pool;
+  if (level) {
+    const bad = shuffle(level.quiz.filter(q => (S.classics.wrong[q.id] || 0) > 0));
+    const rest = shuffle(level.quiz.filter(q => !(S.classics.wrong[q.id] > 0)));
+    pool = bad.concat(rest).slice(0, 10);
+  } else {
+    pool = shuffle(clWrongList().map(x => x.q)).slice(0, 10);
+    if (!pool.length) { toast("太棒了，古诗积累错题本已经清空！"); return renderClassics(); }
+  }
+  drawClassicsQ({ level, pool, i: 0, score: 0 });
+}
+
+function drawClassicsQ(sess) {
+  if (sess.i >= sess.pool.length) return classicsQuizDone(sess);
+  const q = sess.pool[sess.i];
+  $("#scr-classicsQuiz").innerHTML = `
+    <div class="card" data-qid="${q.id}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div><span class="hzTag">📜 ${sess.level ? esc(sess.level.name) : "积累错题复测"}</span>${q.hard ? `<span class="hardBadge">🌟 拔高</span>` : ""}</div>
+        <span style="font-size:12px;color:#9a835f">第 ${sess.i + 1}/${sess.pool.length} 题 · 已对 ${sess.score}</span>
+      </div>
+      <div class="readingQuestion">${esc(q.q)}</div>
+      ${q.o.map((x, i) => `<button class="readOpt clOpt" data-opt="${i}">${String.fromCharCode(65 + i)}. ${esc(x)}</button>`).join("")}
+      <div id="clFb"></div>
+    </div>`;
+  show("classicsQuiz", "📜 积累实战");
+  $$("#scr-classicsQuiz .clOpt").forEach(b => b.onclick = () => {
+    $$("#scr-classicsQuiz .clOpt").forEach(x => x.disabled = true);
+    const ok = +b.dataset.opt === q.a;
+    S.classics.rounds = (S.classics.rounds || 0) + 1;
+    if (ok) {
+      sess.score++;
+      S.classics.right[q.id] = (S.classics.right[q.id] || 0) + 1;
+      if (S.classics.wrong[q.id]) S.classics.wrong[q.id]--;
+      b.classList.add("right"); sndGood(); confetti(4);
+    } else {
+      S.classics.wrong[q.id] = Math.min(3, (S.classics.wrong[q.id] || 0) + 1);
+      b.classList.add("try");
+      $$("#scr-classicsQuiz .clOpt")[q.a].classList.add("right");
+      sndSoft();
+    }
+    save();
+    $("#clFb").innerHTML = `
+      <div class="evidenceBox" style="${ok ? "" : "background:#fff5df;color:#8a6b37"}">
+        <b>${ok ? "✅ 记得真牢！" : "💡 看解析，记住易错字和字义："}</b><br>${esc(q.why)}
+      </div>
+      <button class="btn" id="clNextQ" style="margin-top:10px">${sess.i + 1 < sess.pool.length ? "下一题 →" : "看本轮成绩 →"}</button>`;
+    $("#clNextQ").onclick = () => { sess.i++; drawClassicsQ(sess); };
+  });
+}
+
+function classicsQuizDone(sess) {
+  const total = sess.pool.length, pass = sess.score >= Math.ceil(total * 0.8);
+  let newlyPassed = false;
+  if (sess.level) {
+    const st = clS(sess.level.id);
+    st.plays++; st.best = Math.max(st.best, sess.score);
+    if (pass && !st.passed) { st.passed = true; newlyPassed = true; addTicket(1, "积累通关：" + sess.level.name); }
+  }
+  const coins = Math.max(5, sess.score * 2);
+  addCoins(coins);
+  bump("classics");
+  logStudyEvent("classics", sess.level ? "古诗积累" : "错题复习", sess.level ? sess.level.name : "积累错题复习");
+  save(); sndWin(); confetti(pass ? 12 : 6);
+  const idx = sess.level ? CLASSICS_LEVELS.indexOf(sess.level) : -1;
+  const next = idx >= 0 ? CLASSICS_LEVELS[idx + 1] : null;
+  $("#scr-classicsQuiz").innerHTML = `
+    <div class="card" style="text-align:center">
+      ${buddyAvatar("", 86)}
+      <div style="font-size:21px;font-weight:800;color:#8e3255;margin-top:6px">${pass ? "腹有诗书！本关通过！" : "练完这一轮，积累又厚了一层"}</div>
+      <div style="font-size:15px;color:#6f572f;margin:8px 0">答对 <b>${sess.score}/${total}</b> 题 · 🪙 +${coins} 金币${newlyPassed ? " · 🎟️ +1 转盘券" : ""}</div>
+      <button class="btn" id="clAgain">再来一轮</button><div style="height:8px"></div>
+      ${next && newlyPassed ? `<button class="btn ghost" id="clGoNext">去下一关：${esc(next.name)} ›</button><div style="height:8px"></div>` : ""}
+      <button class="btn ghost" id="clBackHome">返回古诗积累馆</button>
+    </div>`;
+  show("classicsQuiz", "🎉 积累结算");
+  $("#clAgain").onclick = () => startClassicsQuiz(sess.level);
+  if ($("#clGoNext")) $("#clGoNext").onclick = () => { go(renderClassics, "home"); go(() => renderClassicsLevel(next), "home"); };
+  $("#clBackHome").onclick = () => go(renderClassics, "home");
+}
+
+/* ================= ⚡ 今晚 10 分钟高效提分模考（12 题智能组卷 + 诊断） ================= */
+function pickMockSlice(items, wrongMap, n, dim, label) {
+  const bad = shuffle(items.filter(q => (wrongMap[q.id] || 0) > 0));
+  const rest = shuffle(items.filter(q => !(wrongMap[q.id] > 0)));
+  return bad.concat(rest).slice(0, n).map(q => ({ dim, label, q }));
+}
+
+function startMockExam() {
+  const hzChoice = typeof HANZI_UNITS !== "undefined" ? HANZI_UNITS.flatMap(u => u.quiz.filter(q => q.kind !== "write")) : [];
+  const stUp = typeof SENTENCE_LEVELS !== "undefined" ? SENTENCE_LEVELS.filter(l => l.term.includes("四上")).flatMap(l => l.quiz) : [];
+  const rhAll = typeof RHETORIC_LEVELS !== "undefined" ? RHETORIC_LEVELS.flatMap(l => l.quiz) : [];
+  const clAll = typeof CLASSICS_LEVELS !== "undefined" ? CLASSICS_LEVELS.flatMap(l => l.quiz) : [];
+  const pool = []
+    .concat(pickMockSlice(hzChoice, S.hanzi.wrong || {}, 3, "hanzi", "生字字词"))
+    .concat(pickMockSlice(stUp, S.sentence.wrong || {}, 3, "sentence", "句式标点"))
+    .concat(pickMockSlice(rhAll, S.rhetoric.wrong || {}, 3, "rhetoric", "修辞手法"))
+    .concat(pickMockSlice(clAll, S.classics.wrong || {}, 3, "classics", "古诗积累"));
+  const dims = {
+    hanzi: { name: "生字字词", right: 0, total: 0, go: renderHanzi },
+    sentence: { name: "句式标点", right: 0, total: 0, go: renderSentence },
+    rhetoric: { name: "修辞手法", right: 0, total: 0, go: renderRhetoric },
+    classics: { name: "古诗积累", right: 0, total: 0, go: renderClassics }
+  };
+  drawMockQ({ pool, i: 0, score: 0, dims });
+}
+
+function drawMockQ(sess) {
+  if (sess.i >= sess.pool.length) return mockExamDone(sess);
+  const item = sess.pool[sess.i], q = item.q;
+  $("#scr-mock").innerHTML = `
+    <div class="card" data-qid="${q.id}" data-dim="${item.dim}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div><span class="hzTag">⚡ ${item.label}</span>${q.hard ? `<span class="hardBadge">🌟 拔高</span>` : ""}</div>
+        <span style="font-size:12px;color:#9a835f">第 ${sess.i + 1}/${sess.pool.length} 题 · 已对 ${sess.score}</span>
+      </div>
+      <div class="readingQuestion">${esc(q.q)}</div>
+      ${q.o.map((x, i) => `<button class="readOpt mkOpt" data-opt="${i}">${String.fromCharCode(65 + i)}. ${esc(x)}</button>`).join("")}
+      <div id="mkFb"></div>
+    </div>`;
+  show("mock", "⚡ 10 分钟高效模考");
+  $$("#scr-mock .mkOpt").forEach(b => b.onclick = () => {
+    $$("#scr-mock .mkOpt").forEach(x => x.disabled = true);
+    const ok = +b.dataset.opt === q.a;
+    sess.dims[item.dim].total++;
+    const store = S[item.dim];
+    if (ok) {
+      sess.score++;
+      sess.dims[item.dim].right++;
+      if (store && store.right) store.right[q.id] = (store.right[q.id] || 0) + 1;
+      if (store && store.wrong && store.wrong[q.id]) store.wrong[q.id]--;
+      b.classList.add("right"); sndGood(); confetti(4);
+    } else {
+      if (store && store.wrong) store.wrong[q.id] = Math.min(3, (store.wrong[q.id] || 0) + 1);
+      b.classList.add("try");
+      $$("#scr-mock .mkOpt")[q.a].classList.add("right");
+      sndSoft();
+    }
+    save();
+    $("#mkFb").innerHTML = `
+      <div class="evidenceBox" style="${ok ? "" : "background:#fff5df;color:#8a6b37"}">
+        <b>${ok ? "✅ 漂亮！拿下这一分" : "💡 已收入对应错题本，看解析："}</b><br>${esc(q.why)}
+      </div>
+      <button class="btn" id="mkNextQ" style="margin-top:10px">${sess.i + 1 < sess.pool.length ? "下一题 →" : "查看诊断报告 →"}</button>`;
+    $("#mkNextQ").onclick = () => { sess.i++; drawMockQ(sess); };
+  });
+}
+
+function mockExamDone(sess) {
+  const total = sess.pool.length, pct = Math.round(sess.score / total * 100);
+  const dimList = Object.entries(sess.dims).map(([k, v]) => ({ k, ...v, pct: v.total ? Math.round(v.right / v.total * 100) : 100 }));
+  const weakest = dimList.slice().sort((a, b) => a.pct - b.pct)[0];
+  S.mocks = (S.mocks || []).concat([{ d: todayStr(), score: sess.score, total, pct }]).slice(-20);
+  const coins = Math.max(8, sess.score * 2);
+  addCoins(coins);
+  let gotTicket = false;
+  if (sess.score >= 10) { addTicket(1, "10分钟模考高分"); gotTicket = true; }
+  bump("mock");
+  logStudyEvent("mock", "10分钟模考", `答对 ${sess.score}/${total}（${pct}%）`);
+  save(); sndWin(); confetti(pct >= 80 ? 14 : 6);
+  $("#scr-mock").innerHTML = `
+    <div class="card" style="text-align:center">
+      ${buddyAvatar("", 84)}
+      <div style="font-size:21px;font-weight:800;color:#8a4f1b;margin-top:6px">${pct >= 85 ? "太稳了！期末冲刺状态拉满！" : "诊断完成！找到最该补的那一块"}</div>
+      <div style="font-size:15px;color:#6f572f;margin:8px 0">本次得分 <b>${sess.score}/${total}</b>（${pct}%）· 🪙 +${coins} 金币${gotTicket ? " · 🎟️ +1 转盘券" : ""}</div>
+      <div style="text-align:left;background:#fffaf0;border-radius:12px;padding:10px 12px;margin:10px 0">
+        <div style="font-size:12px;font-weight:800;color:#8a5a2a;margin-bottom:6px">📊 四大模块诊断条</div>
+        ${dimList.map(d => `<div class="diagRow"><span class="diagName">${d.name}</span><span class="diagBar ${d.pct < 70 ? "weak" : ""}"><i style="width:${d.pct}%"></i></span><span class="diagVal">${d.right}/${d.total}</span></div>`).join("")}
+      </div>
+      ${weakest && weakest.pct < 100 ? `<button class="btn" id="mkFixWeak">🎯 一键去补最弱项：${weakest.name} →</button><div style="height:8px"></div>` : ""}
+      <button class="btn ghost" id="mkAgain">再来一套新题（12题）</button><div style="height:8px"></div>
+      <button class="btn ghost" id="mkHome">返回营地</button>
+    </div>`;
+  show("mock", "📊 模考诊断报告");
+  if ($("#mkFixWeak")) $("#mkFixWeak").onclick = () => go(weakest.go, "home");
+  $("#mkAgain").onclick = () => startMockExam();
+  $("#mkHome").onclick = () => goTab(renderHome, "home");
 }
 
 /* ================= 启动 ================= */

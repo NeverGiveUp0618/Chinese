@@ -14,7 +14,7 @@ function boot() {
   const dom = new JSDOM(html, { url: "https://nevergiveup0618.github.io/Chinese/", runScripts: "dangerously" });
   const w = dom.window;
   w.scrollTo = () => {};
-  for (const f of ["audio/baibai/manifest.js", "data.js", "pinyin.js", "hanzi.js", "rhetoric.js", "exam-reading.js", "check.js", "app.js"]) {
+  for (const f of ["audio/baibai/manifest.js", "data.js", "pinyin.js", "hanzi.js", "rhetoric.js", "sentence.js", "classics.js", "exam-reading.js", "check.js", "app.js"]) {
     const s = w.document.createElement("script");
     s.textContent = fs.readFileSync(CN + "/" + f, "utf8");
     w.document.body.appendChild(s);
