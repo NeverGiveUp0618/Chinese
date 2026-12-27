@@ -47,7 +47,9 @@ ok(clAll.every(q => Array.isArray(q.o) && q.o.length === 4 && q.a >= 0 && q.a < 
 ok(!fs.readFileSync(CN + "/classics.js", "utf8").includes("Audio("), "古诗积累馆纯文字不依赖听音");
 
 console.log("\n③ 句式工坊闯关流程 + 错题本 + 奖励对账");
-ok(!!$("#goSentence") && !!$("#goClassics") && !!$("#goMock"), "首页具备句式工坊、古诗积累、10分钟模考三大入口");
+ok(!!$("#goMock") && !!$("#goBasics") && !!$("#goWrongHub"), "首页极简：10分钟模考 + 基础提分 + 错题清零");
+$("#goBasics").click();
+ok(!!$("#goSentence") && !!$("#goClassics"), "基础提分页具备句式工坊与古诗积累入口");
 $("#goSentence").click();
 ok($("#scr-sentence").classList.contains("on"), "进入句式工坊页");
 $$("#scr-sentence [data-st-lv]")[0].click();
@@ -68,7 +70,7 @@ ok(w.eval("S.daily.sentence === 1 && taskDone().t1 === true"), "★ 句式工坊
 ok(w.eval("studyModuleFor('sentenceQuiz') === 'sentence'"), "★ 句式视图接入有效时长统计");
 
 console.log("\n④ 古诗积累馆闯关流程 + 奖励对账");
-w.eval("goTab(renderHome, 'home')");
+w.eval("goTab(renderBasics, 'basics')");
 $("#goClassics").click();
 ok($("#scr-classics").classList.contains("on"), "进入古诗积累馆页");
 $$("#scr-classics [data-cl-lv]")[0].click();

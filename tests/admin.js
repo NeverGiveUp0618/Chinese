@@ -195,7 +195,7 @@ const S = () => w.eval("S");
   ok(!!$("#tCoin") && !!$("#tEssay") && !!$("#tReset"), "工具箱出现");
 
   // 全部城市解锁
-  $$(".tab").find(t => t.dataset.tab === "map").click();
+  w.eval("go(renderMap, 'writing')");
   ok($$("#scr-map .stopCard.locked").length === 0, "★ 16 座城市全部解锁");
   ok($$("#scr-map .stopCard").length === 30, "★ 现在有 30 座城市");
 
@@ -224,7 +224,7 @@ const S = () => w.eval("S");
   w.eval("navStack=[renderTestMode];renderTestMode();");
   $("#tToggle").click();
   ok(S().testMode === false, "可关闭");
-  $$(".tab").find(t => t.dataset.tab === "map").click();
+  w.eval("go(renderMap, 'writing')");
   ok($$("#scr-map .stopCard.locked").length === 20, "★ 关闭后恢复路线解锁（十条首站开放）");
 
   console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

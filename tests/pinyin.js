@@ -61,8 +61,9 @@ ok(LV.some(l => l.quiz.some(q => q.type === "write")) && LV.some(l => l.quiz.som
 ok(!JSON.stringify(LV).includes("听一听") && !JSON.stringify(LV).includes("点击播放"), "★ 没有听音题（微信里发音不可靠，这是刻意的）");
 
 console.log("— 入口与六关地图 —");
-ok($$(".tab").length === 6 && !!$("[data-tab='pinyin']"), "底栏多了「拼音」这一格");
-click($("[data-tab='pinyin']"));
+ok($$(".tab").length === 4 && !!$("[data-tab='basics']"), "底栏精简为 4 格，基础入口可进入拼音");
+click($("[data-tab='basics']"));
+click($("#goPinyin"));
 ok($("#scr-pinyin").classList.contains("on"), "拼音首页能打开");
 ok($$("#scr-pinyin .pyLevel").length === 6, "六关全部列出来");
 ok($$("#scr-pinyin .pyLevel.locked").length === 5, "★ 只开放第一关，其余要逐关解锁");
@@ -96,7 +97,8 @@ ok($$("#scr-pinyin .pyLevel.locked").length === 4, "★ 过了第一关，第二
 
 console.log("— 错题本 —");
 w.eval("S.pinyin.wrong={}; S.pinyin.levels={}; save();");
-click($("[data-tab='pinyin']"));
+click($("[data-tab='basics']"));
+click($("#goPinyin"));
 click($("#scr-pinyin .pyLevel[data-lv='p1']"));
 click($("#pyStart"));
 const wrongQ = curQ();
@@ -121,7 +123,7 @@ ok(w.eval(`S.pinyin.wrong['${wrongQ.id}']`) === 0, "★ 做对一次，错题本
 
 console.log("— 看拼音写词语 / 音序排序 —");
 w.eval("S.testMode=true; save();");
-click($("[data-tab='pinyin']"));
+click($("[data-tab='basics']")); click($("#goPinyin"));
 click($("#scr-pinyin .pyLevel[data-lv='p6']"));
 click($("#pyStart"));
 let sawWrite = false, g2 = 0;
@@ -165,7 +167,7 @@ ok("★ 每日计数里有拼音这一项", w.eval("'pinyin' in S.daily"));
 ok("★ 做完一轮拼音也算完成今天的探险（和读1篇/练笔1次等价）",
   w.eval("(function(){S.daily.pinyin=1;return taskDone().t1})()") === true);
 w.eval("S.daily.pinyin=0;");
-click($("[data-tab='pinyin']"));
+click($("[data-tab='basics']")); click($("#goPinyin"));
 click($("#scr-pinyin .pyLevel[data-lv='p1']"));
 click($("#pyStart"));
 let g3 = 0;

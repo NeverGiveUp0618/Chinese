@@ -286,7 +286,7 @@ function flushStudyTime(force) {
   const d=S.timeLog[todayStr()]||(S.timeLog[todayStr()]={reading:0,writing:0,essay:0,pinyin:0,hanzi:0,rhetoric:0,sentence:0,classics:0,mock:0}); if(d[activeStudyModule]===undefined)d[activeStudyModule]=0; d[activeStudyModule]+=sec;
   try { localStorage.setItem(LS_KEY,JSON.stringify(S)); } catch(e) {}
 }
-const ROOT_TABS = { home: "home", reading: "reading", pinyin: "pinyin", map: "map", idea: "idea", gems: "gems" };
+const ROOT_TABS = { home: "home", basics: "basics", reading: "reading", writingHub: "writing" };
 function restoreScreenScroll(top){top=Math.max(0,Number(top)||0);const el=$("#screens"),restore=()=>{el.scrollTop=top},raf=typeof requestAnimationFrame==="function"?requestAnimationFrame:(fn)=>fn();restore();raf(()=>{restore();raf(restore)});}
 function setActiveTab(tab) {
   if (!tab) return;
@@ -313,7 +313,7 @@ function show(id, title) {
 function rememberScroll(){if(navStack.length)navScrolls[navStack.length-1]=$("#screens").scrollTop;}
 function go(fn, tab) { rememberScroll();navStack.push(fn);navTabs.push(tab||activeTab);navScrolls.push(0);pendingScroll=0;if(tab)setActiveTab(tab);fn(); }
 function goTab(fn, tab) { navStack=[fn];navTabs=[tab||activeTab];navScrolls=[0];pendingScroll=0;if(tab)setActiveTab(tab);fn(); }
-function rootRender(){return({home:renderHome,reading:renderReading,pinyin:renderPinyin,map:renderMap,idea:renderIdea,gems:renderGems})[activeTab]||renderHome;}
+function rootRender(){return({home:renderHome,basics:renderBasics,reading:renderReading,writing:renderWritingHub})[activeTab]||renderHome;}
 function goBack() {
   if (navStack.length <= 1) {goTab(rootRender(),activeTab);return;}
   navStack.pop(); navTabs.pop();
@@ -324,7 +324,7 @@ function goBack() {
 $("#backBtn").onclick = goBack;
 $$(".tab").forEach(t => {
   t.onclick = () => {
-    ({ home: () => goTab(renderHome, "home"), reading: () => goTab(renderReading, "reading"), pinyin: () => goTab(renderPinyin, "pinyin"), map: () => goTab(renderMap, "map"), idea: () => goTab(renderIdea, "idea"), gems: () => goTab(renderGems, "gems") })[t.dataset.tab]();
+    ({ home: () => goTab(renderHome, "home"), basics: () => goTab(renderBasics, "basics"), reading: () => goTab(renderReading, "reading"), writing: () => goTab(renderWritingHub, "writing") })[t.dataset.tab]();
   };
 });
 /* 只统计前台且最近有交互的有效学习时间；页面放着不动一分钟后自动停表。 */
@@ -446,63 +446,52 @@ function bump(k) {
   if (k === "gems") grantChineseCard();
 }
 
-/* ================= 营地（首页） ================= */
+/* ================= 🏠 首页（极简一屏：10分钟提分 + 4大入口） ================= */
+function totalWrongCount() {
+  return hzDueList().length + stWrongList().length + rhWrongList().length + clWrongList().length + pyWrongList().length;
+}
+
 function renderHome() {
   const d = taskDone();
-  const plan = dailyPlan();
-  const learned = TOOLS.filter(t => toolS(t.id).learned).length;
-  const ownCount = ownGems().length, aiCount = S.gems.filter(isAiGem).length;
-  const nextStop = STOPS.find((s, i) => stopUnlocked(i) && stopS(s.id).done.length < s.quests.length) || STOPS[0];
-  const nextStamp = STOPS.find((s, i) => stopUnlocked(i) && !hasStamp(s.id));
-  const target = !d.t1 ? plan.action : "今日探险章已到手，转盘券已送到共享钱包";
-  const stampTarget = nextStamp ? `${nextStamp.icon} ${nextStamp.name}还差 ${2 - stopS(nextStamp.id).done.length} 题获得城市章` : "16 枚城市章已经全部收入护照！";
+  const wrongTotal = totalWrongCount();
+  const baseDone = stMastered() + rhMastered() + clMastered() + hzMastered() + pyMastered();
+  const baseTotal = (typeof SENTENCE_LEVELS!=="undefined"?SENTENCE_LEVELS.length:9) + (typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7) + (typeof CLASSICS_LEVELS!=="undefined"?CLASSICS_LEVELS.length:6) + (typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8) + PINYIN_LEVELS.length;
   $("#scr-home").innerHTML = `
     ${S.testMode ? `<div class="card" id="testBanner" style="background:#fff3d6;text-align:center;padding:10px;font-size:13px;font-weight:700;color:#c07a2c">🧪 测试模式开启中（全部城市已解锁）· 点我关闭</div>` : ""}
-    <div class="card" id="buddyCard">
-      <div style="position:absolute;top:12px;left:12px;background:#fff3d6;color:#c07a2c;font-size:12px;font-weight:700;border-radius:12px;padding:3px 9px">📔 累计 ${Object.keys(S.checkins || {}).length} 天</div>
-      ${buddyAvatar("buddyE")}
-      <div style="font-size:15px;font-weight:800;color:#7a5a2a">${BUDDY.name}（你的搭档）</div>
-      <div id="buddySay">${esc(pick([
-        "今天去哪儿寻宝？我背包都收拾好了！",
-        "写作这事儿，写出来就赢了一半。",
-        "你昨天那句我还记着呢，真不赖。",
-        "别怕写不好——我们是来寻宝的，不是来考试的。"
-      ]))}</div>
-      <button class="wardrobeBridge" id="goEnglishWardrobe">🪙 ${W.coins} 金币 · 去英语给白白挑披风 →</button>
-    </div>
-
-    <div class="card sprintCard">
-      <h3>⚡ 今晚 10 分钟高效提分</h3>
-      <p>12 题智能组卷（生字 + 句式 + 修辞 + 古诗积累），优先抽错题，交卷一眼看清薄弱点！</p>
-      <button class="btn" id="goMock">⚡ 开始今晚 10 分钟模考 →</button>
-      <div class="taskRow ${d.t1 ? "done" : ""}" id="dailyMain" role="button" style="cursor:pointer;margin-top:8px;padding-bottom:2px">
-        <span class="tIcon">${plan.icon}</span><span class="tName"><b>今日探险 · ${plan.title}</b><small style="display:block;font-weight:500;margin-top:2px">${plan.action}（约 15 分钟）</small></span><span class="tProg">${d.t1 ? "✓ 已达标" : "开始 ›"}</span>
+    <div class="card buddySlim" id="buddyCard">
+      ${buddyAvatar("buddyE", 66)}
+      <div class="bsInfo">
+        <div class="bsTop">
+          <b style="font-size:14.5px;color:#7a5a2a">${BUDDY.name}陪你学语文</b>
+          <span class="bsDays">📔 累计 ${Object.keys(S.checkins || {}).length} 天</span>
+        </div>
+        <div id="buddySay">${esc(pick([
+          "每晚 10 分钟，稳稳把基础分拿满！",
+          "把错题清掉一道，考试就多拿一分。",
+          "不贪多，今晚攻透一小块就超棒！"
+        ]))}</div>
+        <button class="wardrobeBridge" id="goEnglishWardrobe">🪙 ${W.coins} 金币 · 去英语给白白换装 →</button>
       </div>
     </div>
 
-    <div class="sectionTitle">🎯 提分基础专区（哪弱练哪）</div>
-    <div class="homeGrid">
-      <div class="card" id="goSentence"><div class="hIcon">🛠️</div><div class="hName">句式工坊</div><div class="hSub">9关(上6+下3) · 已过 ${stMastered()}/${typeof SENTENCE_LEVELS!=="undefined"?SENTENCE_LEVELS.length:9}</div></div>
-      <div class="card" id="goRhetoric"><div class="hIcon">✨</div><div class="hName">修辞道场</div><div class="hSub">7关 · 已过 ${rhMastered()}/${typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7}</div></div>
-      <div class="card" id="goClassics"><div class="hIcon">📜</div><div class="hName">古诗积累</div><div class="hSub">6关 · 已过 ${clMastered()}/${typeof CLASSICS_LEVELS!=="undefined"?CLASSICS_LEVELS.length:6}</div></div>
-      <div class="card" id="goHanzi"><div class="hIcon">📝</div><div class="hName">生字过关</div><div class="hSub">四上8单元 · 已过 ${hzMastered()}/${typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8}${hzDueList().length?` · 待复习${hzDueList().length}`:""}</div></div>
-      <div class="card" id="goReading"><div class="hIcon">📖</div><div class="hName">阅读探险</div><div class="hSub">考场精读 + 200篇</div></div>
-      <div class="card" id="goPinyin"><div class="hIcon">🔤</div><div class="hName">拼音闯关</div><div class="hSub">6关 · 已过 ${pyMastered()}/${PINYIN_LEVELS.length}</div></div>
+    <div class="card sprintCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <h3 style="margin:0">⚡ 今晚 10 分钟高效提分</h3>
+        <span style="font-size:11.5px;font-weight:700;color:${d.t1 ? "#5a8f3d" : "#c07a2c"}">${d.t1 ? "✓ 今日已达标" : "约 10 分钟"}</span>
+      </div>
+      <p>12 题智能组卷（生字 + 句式 + 修辞 + 古诗积累），错题优先，交卷一眼看清薄弱点。</p>
+      <button class="btn" id="goMock">⚡ 开始今晚 10 分钟模考 →</button>
     </div>
 
-    <div style="height:12px"></div>
-    <div class="sectionTitle">✍️ 写作与宝库专区</div>
-    <button class="btn ghost" id="goNext" style="margin-bottom:10px">🗺️ 继续寻宝：${nextStop.icon} ${nextStop.name} →</button>
-    <div class="homeGrid">
-      <div class="card" id="goIdea"><div class="hIcon">💡</div><div class="hName">脑洞任务</div><div class="hSub">随便写，没有对错</div></div>
-      <div class="card" id="goGems"><div class="hIcon">💎</div><div class="hName">我的宝库</div><div class="hSub">${ownCount} 件原创${aiCount ? ` · ${aiCount} 条 AI 灵感` : ""}</div></div>
-      <div class="card" id="goTools"><div class="hIcon">🧰</div><div class="hName">六件法宝</div><div class="hSub">已学会 ${learned}/6</div></div>
-      <div class="card" id="goModels"><div class="hIcon">📚</div><div class="hName">原创作文库</div><div class="hSub">200篇 · 看思路 · 填空改写</div></div>
-      <div class="card ${S.gems.length >= 2 ? "transferReady" : ""}" id="goEssay"><div class="hIcon">✍️</div><div class="hName">把宝物写成作文</div><div class="hSub">${S.gems.length ? `带 ${S.gems.length} 句素材去写` : "先寻宝，周末再来组装"}</div></div>
-      <div class="card" id="goPassport"><div class="hIcon">📔</div><div class="hName">探险护照</div><div class="hSub">下一份收获：${stampTarget.slice(0, 12)}${stampTarget.length > 12 ? "…" : ""}</div></div>
+    <div class="homeQuad">
+      <div class="card" id="goBasics"><div class="hIcon">🎯</div><div class="hName">基础提分</div><div class="hSub">句式·修辞·古诗·生字<br>已通 ${baseDone}/${baseTotal} 关</div></div>
+      <div class="card" id="goReading"><div class="hIcon">📖</div><div class="hName">考场阅读</div><div class="hSub">四上精读 + 200篇<br>回原文找依据</div></div>
+      <div class="card" id="goWritingHub"><div class="hIcon">✍️</div><div class="hName">写作训练</div><div class="hSub">寻宝·作文·范文库<br>宝库 ${ownGems().length} 句</div></div>
+      <div class="card ${wrongTotal ? "hasWrong" : ""}" id="goWrongHub"><div class="hIcon">🔁</div><div class="hName">错题清零</div><div class="hSub">${wrongTotal ? `<b style="color:#c2410c">${wrongTotal} 道待清</b><br>点我集中攻克` : "全部清空 ✨<br>状态很稳"}</div></div>
     </div>
-    <div style="height:10px"></div>
-    <div style="text-align:center;font-size:11px;color:#b0997a;padding:8px" id="parentLink">家长设置</div>`;
+
+    <div style="height:8px"></div>
+    <div style="text-align:center;font-size:11px;color:#b0997a;padding:6px" id="parentLink">家长设置</div>`;
 
   $("#buddyE").onclick = () => {
     const e = $("#buddyE"); e.classList.remove("bounce"); void e.offsetWidth; e.classList.add("bounce");
@@ -515,26 +504,82 @@ function renderHome() {
     location.href = "https://nevergiveup0618.github.io/English/";
   };
   $("#goMock").onclick = () => go(startMockExam, "home");
-  $("#goNext").onclick = () => go(() => renderStop(nextStop), "map");
-  $("#dailyMain").onclick = () => plan.reading ? go(renderReading, "reading") : go(() => renderStop(nextStop), "map");
-  $("#goSentence").onclick = () => go(renderSentence, "home");
-  $("#goClassics").onclick = () => go(renderClassics, "home");
-  $("#goReading").onclick = () => go(renderReading, "reading");
-  $("#goHanzi").onclick = () => go(renderHanzi, "home");
-  $("#goRhetoric").onclick = () => go(renderRhetoric, "home");
-  $("#goPinyin").onclick = () => goTab(renderPinyin, "pinyin");
-  $("#goIdea").onclick = () => go(renderIdea, "idea");
-  $("#goGems").onclick = () => go(renderGems, "gems");
-  $("#goTools").onclick = () => go(renderTools, "tools");
-  $("#goModels").onclick = () => go(renderModelLibrary);
-  $("#goEssay").onclick = () => go(renderEssayList);
-  $("#goPassport").onclick = () => go(renderPassport);
+  $("#goBasics").onclick = () => goTab(renderBasics, "basics");
+  $("#goReading").onclick = () => goTab(renderReading, "reading");
+  $("#goWritingHub").onclick = () => goTab(renderWritingHub, "writing");
+  $("#goWrongHub").onclick = () => go(renderWrongHub, "home");
   $("#parentLink").onclick = () => go(renderParent);
   if (S.testMode) $("#testBanner").onclick = () => {
     S.testMode = false; save(); toast("✅ 测试模式已关闭，恢复正常闯关", 2200); renderHome();
   };
-  show("home", "🏕️ 探险营地");
+  show("home", "🏠 寻宝语文");
   updateCoinBox();
+}
+
+/* ================= 🎯 基础提分聚合页（5 大基础专项一屏整齐列表） ================= */
+function renderBasics() {
+  const rows = [
+    { id: "goSentence", icon: "🛠️", name: "句式工坊", sub: "四上6关(的地得/标点/缩扩/反问/病句/仿写) + 四下3关预习", meta: `已过 ${stMastered()}/${typeof SENTENCE_LEVELS!=="undefined"?SENTENCE_LEVELS.length:9} 关${stWrongList().length?` · 错题 ${stWrongList().length}`:""}`, fn: () => go(renderSentence, "basics") },
+    { id: "goRhetoric", icon: "✨", name: "修辞道场", sub: "比喻·拟人·排比·夸张·设问反问 + 考场赏析公式", meta: `已过 ${rhMastered()}/${typeof RHETORIC_LEVELS!=="undefined"?RHETORIC_LEVELS.length:7} 关${rhWrongList().length?` · 错题 ${rhWrongList().length}`:""}`, fn: () => go(renderRhetoric, "basics") },
+    { id: "goClassics", icon: "📜", name: "古诗积累馆", sub: "四上9首古诗 · 日积月累 · 园地高频词 · 小古文 · 书信格式", meta: `已过 ${clMastered()}/${typeof CLASSICS_LEVELS!=="undefined"?CLASSICS_LEVELS.length:6} 关${clWrongList().length?` · 错题 ${clWrongList().length}`:""}`, fn: () => go(renderClassics, "basics") },
+    { id: "goHanzi", icon: "📝", name: "生字过关", sub: "四上8单元高频易错字 · 手机点选组词 · SRS错字复习", meta: `已过 ${hzMastered()}/${typeof HANZI_UNITS!=="undefined"?HANZI_UNITS.length:8} 单元${hzDueList().length?` · 待复习 ${hzDueList().length}`:""}`, fn: () => go(renderHanzi, "basics") },
+    { id: "goPinyin", icon: "🔤", name: "拼音闯关", sub: "声母韵母 · 标调规则 · 平翘舌 · 多音字 · 音序查字典", meta: `已过 ${pyMastered()}/${PINYIN_LEVELS.length} 关${pyWrongList().length?` · 错题 ${pyWrongList().length}`:""}`, fn: () => go(renderPinyin, "basics") }
+  ];
+  $("#scr-basics").innerHTML = `
+    <div style="font-size:12.5px;color:#8a7250;margin:2px 4px 10px">哪块薄弱点哪块，每关先看大白话口诀卡，再做 10 题纯点选闯关。</div>
+    ${rows.map(r => `<div class="card hubRow" id="${r.id}"><span class="hrIco">${r.icon}</span><div class="hrBody"><b>${r.name}</b><small>${r.sub}</small><div class="hrMeta">${r.meta}</div></div><span class="hrArr">▶</span></div>`).join("")}`;
+  rows.forEach(r => { $("#" + r.id).onclick = r.fn; });
+  show("basics", "🎯 基础提分");
+}
+
+/* ================= ✍️ 写作训练聚合页（所有作文与宝库功能收纳于此） ================= */
+function renderWritingHub() {
+  const learned = TOOLS.filter(t => toolS(t.id).learned).length;
+  const ownCount = ownGems().length, aiCount = S.gems.filter(isAiGem).length;
+  const nextStop = STOPS.find((s, i) => stopUnlocked(i) && stopS(s.id).done.length < s.quests.length) || STOPS[0];
+  const nextStamp = STOPS.find((s, i) => stopUnlocked(i) && !hasStamp(s.id));
+  const stampTarget = nextStamp ? `${nextStamp.icon} ${nextStamp.name}还差 ${2 - stopS(nextStamp.id).done.length} 题得章` : "城市章已全部集齐！";
+  $("#scr-writingHub").innerHTML = `
+    <button class="btn" id="goNext" style="margin-bottom:12px">🗺️ 继续寻宝练笔：${nextStop.icon} ${nextStop.name} →</button>
+    <div class="homeGrid">
+      <div class="card ${S.gems.length >= 2 ? "transferReady" : ""}" id="goEssay"><div class="hIcon">✍️</div><div class="hName">周末写作文</div><div class="hSub">${S.gems.length ? `带 ${S.gems.length} 句素材去写` : "四段脚手架治流水账"}</div></div>
+      <div class="card" id="goModels"><div class="hIcon">📚</div><div class="hName">原创作文库</div><div class="hSub">200篇 · 看思路 · 填空改写</div></div>
+      <div class="card" id="goIdea"><div class="hIcon">💡</div><div class="hName">脑洞任务</div><div class="hSub">随便写，没有对错</div></div>
+      <div class="card" id="goGems"><div class="hIcon">💎</div><div class="hName">我的宝库</div><div class="hSub">${ownCount} 件原创${aiCount ? ` · ${aiCount} 条灵感` : ""}</div></div>
+      <div class="card" id="goTools"><div class="hIcon">🧰</div><div class="hName">六件法宝</div><div class="hSub">已学会 ${learned}/6</div></div>
+      <div class="card" id="goPassport"><div class="hIcon">📔</div><div class="hName">探险护照</div><div class="hSub">${stampTarget}</div></div>
+    </div>`;
+  $("#goNext").onclick = () => go(() => renderStop(nextStop), "writing");
+  $("#goEssay").onclick = () => go(renderEssayList, "writing");
+  $("#goModels").onclick = () => go(renderModelLibrary, "writing");
+  $("#goIdea").onclick = () => go(renderIdea, "writing");
+  $("#goGems").onclick = () => go(renderGems, "writing");
+  $("#goTools").onclick = () => go(renderTools, "writing");
+  $("#goPassport").onclick = () => go(renderPassport, "writing");
+  show("writingHub", "✍️ 写作训练");
+}
+
+/* ================= 🔁 错题清零中心（全站错题一站汇总） ================= */
+function renderWrongHub() {
+  const items = [
+    { id: "wrSentence", icon: "🛠️", name: "句式工坊错题", n: stWrongList().length, fn: () => go(() => startSentenceQuiz(null), "basics") },
+    { id: "wrRhetoric", icon: "✨", name: "修辞道场错题", n: rhWrongList().length, fn: () => go(() => startRhetoricQuiz(null), "basics") },
+    { id: "wrClassics", icon: "📜", name: "古诗积累错题", n: clWrongList().length, fn: () => go(() => startClassicsQuiz(null), "basics") },
+    { id: "wrHanzi", icon: "📝", name: "生字待复习（SRS）", n: hzDueList().length, fn: () => go(() => startHanziQuiz(null), "basics") },
+    { id: "wrPinyin", icon: "🔤", name: "拼音闯关错题", n: pyWrongList().length, fn: () => go(() => startPinyinQuiz(null), "basics") }
+  ];
+  const total = items.reduce((a, x) => a + x.n, 0);
+  $("#scr-wrongHub").innerHTML = `
+    <div class="card" style="text-align:center;background:linear-gradient(135deg,#fffaf0,#fff2e6)">
+      <div style="font-size:32px">${total ? "🔁" : "🎉"}</div>
+      <div style="font-size:17px;font-weight:800;color:#8a4f1b;margin-top:4px">${total ? `共有 ${total} 道错题待清零` : "太棒了！全站错题已清空"}</div>
+      <div style="font-size:12px;color:#8a7250;margin-top:4px">${total ? "点下面任意一项，做对一次就会自动减少！" : "今晚可以做一套 10 分钟模考保持手感！"}</div>
+    </div>
+    ${items.map(x => `<div class="card hubRow" id="${x.id}" style="${x.n ? "" : "opacity:.55"}"><span class="hrIco">${x.icon}</span><div class="hrBody"><b>${x.name}</b><small>${x.n ? `还有 ${x.n} 道，点我立刻清零` : "已清空 ✓"}</small></div><span class="hrArr">${x.n ? "去清 ›" : "✓"}</span></div>`).join("")}
+    ${!total ? `<button class="btn" id="wrGoMock">⚡ 做一套 10 分钟模考 →</button>` : ""}`;
+  items.forEach(x => { if (x.n) $("#" + x.id).onclick = x.fn; });
+  if ($("#wrGoMock")) $("#wrGoMock").onclick = () => go(startMockExam, "home");
+  show("wrongHub", "🔁 错题清零");
 }
 
 /* ================= 原创作文库：范文 → 逻辑 → 挖空改写 ================= */

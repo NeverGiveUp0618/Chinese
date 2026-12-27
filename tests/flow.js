@@ -24,7 +24,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   console.log("— 营地（首页）—");
   ok($("#scr-home").classList.contains("on"), "首页显示");
   const swText = fs.readFileSync(CN + "/sw.js", "utf8");
-  ok(swText.includes("treasure-writing-v50") && swText.includes("essay-library.js") && swText.includes("pinyin.js") && swText.includes("hanzi.js") && swText.includes("rhetoric.js") && swText.includes("sentence.js") && swText.includes("classics.js") && swText.includes("exam-reading.js") && !swText.includes("BAIBAI_AUDIO"), "★ 启动预缓存核心文件、生字、修辞、句式、古诗积累、精读和原创作文库，白白语音按需缓存");
+  ok(swText.includes("treasure-writing-v51") && swText.includes("essay-library.js") && swText.includes("pinyin.js") && swText.includes("hanzi.js") && swText.includes("rhetoric.js") && swText.includes("sentence.js") && swText.includes("classics.js") && swText.includes("exam-reading.js") && !swText.includes("BAIBAI_AUDIO"), "★ 启动预缓存核心文件、生字、修辞、句式、古诗积累、精读和原创作文库，白白语音按需缓存");
   ok(swText.includes("fallback || fresh"), "★ 慢网络二次打开优先显示缓存首页");
   ok($("#hubLink").href === "https://nevergiveup0618.github.io/learning/" && $("#hubLink").style.display !== "none", "★ 营地显示返回学习导航");
   ok($("#buddyE .buddyBodyImg")?.src.endsWith("/assets/baibai-base.png") && w.eval("BUDDY.name") === "白白", "★ 首页搭档已换成白白");
@@ -34,22 +34,18 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   w.localStorage.setItem("sharedPet_v1", JSON.stringify({v:1,name:"白白",items:[{id:"bb_coat",e:"🌲",art:"https://nevergiveup0618.github.io/English/assets/outfits/cape-forest.svg",base:1,x:50,y:50,s:1,r:0}]}));
   w.eval("renderHome()");
   ok($("#buddyE .buddyShared img")?.src.endsWith("/English/assets/outfits/cape-forest.svg"), "★ 英语的宠物披风图片也按同一位置同步到语文");
-  ok($("#goEnglishWardrobe")?.textContent.includes("去英语给白白挑"), "★ 语文赚的共享金币有清楚的白白衣橱去向");
-  ok($("#backBtn").style.visibility === "hidden", "★ 语文营地不显示无意义的页内返回箭头");
-  $("#goGems").click();
-  ok($$(".tab").find(t => t.dataset.tab === "gems").classList.contains("on"), "★ 从营地进宝库时，高亮宝库而不是营地");
-  ok($("#hubLink").style.display !== "none" && $("#backBtn").style.visibility === "hidden", "★ 宝库作为同级大菜单显示学习导航，不显示页内返回");
+  ok($("#goEnglishWardrobe")?.textContent.includes("去英语给白白"), "★ 语文赚的共享金币有清楚的白白衣橱去向");
+  ok($("#backBtn").style.visibility === "hidden", "★ 语文首页不显示无意义的页内返回箭头");
+  $("#goWritingHub").click();
+  ok($$(".tab").find(t => t.dataset.tab === "writing").classList.contains("on"), "★ 从首页进写作训练时，高亮写作而不是首页");
+  ok($("#hubLink").style.display !== "none" && $("#backBtn").style.visibility === "hidden", "★ 写作作为同级大菜单显示学习导航，不显示页内返回");
   $$(".tab").find(t => t.dataset.tab === "home").click();
-  ok($("#scr-home").classList.contains("on") && $$(".tab").find(t => t.dataset.tab === "home").classList.contains("on"), "★ 底部导航回到营地并恢复高亮");
-  ok($("#scr-home").innerHTML.includes("今日探险"), "今日探险任务卡");
-  ok($("#scr-home").textContent.includes("约 15 分钟") && !!$("#dailyMain"), "★ 今日探险是可点击的约15分钟交替路线");
-  $("#dailyMain").click();
-  ok($(w.eval("dailyPlan().reading ? '#scr-reading' : '#scr-stop'")).classList.contains("on"), "★ 点今日任务直接跳到当天对应模块");
-  w.eval("navStack=[renderHome];renderHome()");
-  ok($$(".tab").length === 6 && !!$("[data-tab='reading']") && !!$("[data-tab='pinyin']"), "6个导航（营地/阅读/拼音/寻宝/脑洞/宝库）");
+  ok($("#scr-home").classList.contains("on") && $$(".tab").find(t => t.dataset.tab === "home").classList.contains("on"), "★ 底部导航回到首页并恢复高亮");
+  ok(!!$("#goMock") && !!$("#goBasics") && !!$("#goReading") && !!$("#goWritingHub") && !!$("#goWrongHub"), "★ 首页极简一屏：10分钟模考主卡 + 四大入口（基础/阅读/写作/错题）");
+  ok($$(".tab").length === 4 && !!$("[data-tab='basics']") && !!$("[data-tab='reading']") && !!$("[data-tab='writing']"), "★ 4个精简底部导航（首页/基础/阅读/写作）");
 
   console.log("— 寻宝地图 —");
-  $$(".tab").find(t => t.dataset.tab === "map").click();
+  w.eval("go(renderMap, 'writing')");
   let stops = $$("#scr-map .stopCard");
   ok(stops.length === 30, "30 个寻宝站点，分布在10条主题路线");
   ok(!!$("#scr-map .adventureMap") && $$("#scr-map .routeDot").length === 30, "★ 卡通探险路线图完整连接30站");
@@ -159,7 +155,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   ok(+$("#coinNum").textContent > coinBefore, "获得金币: " + coinBefore + " → " + $("#coinNum").textContent);
 
   console.log("— 脑洞任务（破抗拒：不挑毛病）—");
-  $$(".tab").find(t => t.dataset.tab === "idea").click();
+  $$(".tab").find(t => t.dataset.tab === "writing").click();
+  $("#goIdea").click();
   ok($("#scr-idea").classList.contains("on"), "脑洞页显示");
   ok($("#scr-idea").innerHTML.includes("没有对错"), "★ 明确告诉她「没有对错，没人挑毛病」");
   ok(!$("#scr-idea #writeArea") && !!$("#iStart"), "★ 先完整看脑洞题目，不立刻显示输入框和键盘");
@@ -185,7 +182,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   console.log("— 📔 探险护照（看得见的长期成长）—");
   w.eval("navStack=[renderHome];renderHome();");
   ok($("#scr-home").textContent.includes("累计 1 天"), "★ 首页展示累计探险，不用断签归零刺激孩子");
-  ok(!!$("#goPassport") && $("#goPassport").textContent.includes("下一份收获"), "★ 首页直接告诉孩子下一份收获是什么");
+  $$(".tab").find(t => t.dataset.tab === "writing").click();
+  ok(!!$("#goPassport"), "★ 写作聚合页有探险护照入口");
   $("#goPassport").click();
   ok($("#scr-passport").classList.contains("on"), "进入探险护照");
   ok($$("#scr-passport .calendar .day.checked").length === 1, "★ 今日完成后在月历盖章");
@@ -203,7 +201,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   ok($("#buddyE").textContent.includes("🧭"), "★ 首页白白同步穿戴探险装备");
 
   console.log("— 💎 宝库 —");
-  $$(".tab").find(t => t.dataset.tab === "gems").click();
+  $$(".tab").find(t => t.dataset.tab === "writing").click();
+  $("#goGems").click();
   ok($("#scr-gems").classList.contains("on"), "宝库显示");
   ok($$(".gem").length === 2, "2 件宝物");
   ok($("#scr-gems").innerHTML.includes("你自己写的"), "★ 强调「这些都是你自己写的」");
@@ -228,7 +227,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   ok(S().gems.length === 3 && S().gems[0].from.includes("宝物变身"), "★ 新写法收进宝库，旧句仍保留");
 
   console.log("— 🧰 六件法宝 —");
-  $$(".tab").find(t => t.dataset.tab === "home").click();
+  $$(".tab").find(t => t.dataset.tab === "writing").click();
   $("#goTools").click();
   ok($$("#scr-tools .toolCard").length === 6, "6 件法宝");
   ok($("#scr-tools").innerHTML.includes("用过 1 次"), "比喻杖显示使用次数");
@@ -251,7 +250,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "✓" : "✗ FA
   ok(cardEarned.filter(Boolean).length === 5 && cardDay.chinese === 5 && cardDay.pendingChinese === 5, "★ 语文每日最多获得5张白白卡，并交给英语收藏册点亮");
 
   console.log("— ✍️ 周末作文（脚手架）—");
-  $$(".tab").find(t => t.dataset.tab === "home").click();
+  $$(".tab").find(t => t.dataset.tab === "writing").click();
   $("#goEssay").click();
   ok($("#scr-essay").classList.contains("on"), "作文列表");
   ok($$("#scr-essay .toolCard").length === 6, "6 个部编版习作主题");

@@ -21,7 +21,8 @@ const allGrams=essays.map(e=>grams(e.paras.join("")));let maxSimilarity=0;
 for(let i=0;i<allGrams.length;i++)for(let j=i+1;j<allGrams.length;j++){let common=0;for(const g of allGrams[i])if(allGrams[j].has(g))common++;maxSimilarity=Math.max(maxSimilarity,common/(allGrams[i].size+allGrams[j].size-common))}
 ok(maxSimilarity<.68,"每个题目加入独有核心画面，任意两篇不再高度同模板");
 
-ok(!!$("#goModels")&&$("#goModels").textContent.includes("200篇"),"语文首页有原创作文库入口");
+$("#goWritingHub").click();
+ok(!!$("#goModels")&&$("#goModels").textContent.includes("200篇"),"写作页有原创作文库入口");
 $("#goModels").click();
 ok($("#scr-models").classList.contains("on")&&$$("[data-model-id]").length===200,"作文库首页展示200篇");
 ok($$("[data-model-task]").length===6,"先按孩子今天想写什么提供6个快速入口");

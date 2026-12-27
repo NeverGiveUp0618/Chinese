@@ -37,7 +37,8 @@ ok(hzAll.every(q => q.kind === "write" ? (typeof q.ans === "string" && q.ans.len
 ok(!fs.readFileSync(CN + "/hanzi.js", "utf8").includes("Audio("), "生字模块不依赖听音，微信稳定可用");
 
 console.log("\n② 生字闯关流程 + SRS 错字复习 + 奖励对账");
-ok(!!$("#goHanzi"), "首页有生字过关入口");
+$("#goBasics").click();
+ok(!!$("#goHanzi"), "基础提分页有生字过关入口");
 $("#goHanzi").click();
 ok($("#scr-hanzi").classList.contains("on"), "进入生字过关页");
 $$("#scr-hanzi [data-hz-unit]")[0].click();
@@ -83,8 +84,8 @@ ok(new Set(rhAll.map(q => q.id)).size === rhAll.length, "全部修辞题 id 唯�
 ok(new Set(rhAll.map(q => q.q)).size === rhAll.length, "全部修辞题面无重复");
 ok(rhAll.every(q => Array.isArray(q.o) && q.o.length === 4 && q.a >= 0 && q.a < 4 && new Set(q.o).size === 4 && q.why), "修辞题选项与解析全部合法");
 
-w.eval("goTab(renderHome, 'home')");
-ok(!!$("#goRhetoric"), "首页有修辞道场入口");
+w.eval("goTab(renderBasics, 'basics')");
+ok(!!$("#goRhetoric"), "基础提分页有修辞道场入口");
 $("#goRhetoric").click();
 ok($("#scr-rhetoric").classList.contains("on"), "进入修辞道场页");
 $$("#scr-rhetoric [data-rh-lv]")[0].click();

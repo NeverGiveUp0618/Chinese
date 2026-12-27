@@ -512,6 +512,25 @@ body {
 .diagBar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#82c96a,#5ca946)}
 .diagBar.weak i{background:linear-gradient(90deg,#f0a060,#df6d4c)}
 .diagVal{width:46px;text-align:right;font-weight:700;color:#7a5a2a}
+.buddySlim{display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:left!important}
+.buddySlim .bsInfo{flex:1;min-width:0}
+.buddySlim .bsTop{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.buddySlim .bsDays{background:#fff3d6;color:#c07a2c;font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.buddySlim #buddySay{margin-top:0;font-size:12.5px;padding:6px 10px}
+.buddySlim .wardrobeBridge{margin:6px 0 0;display:inline-block;padding:4px 10px;font-size:11px}
+.homeQuad{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.homeQuad .card{margin-bottom:0;text-align:center;padding:16px 10px;cursor:pointer}
+.homeQuad .hIcon{font-size:34px}
+.homeQuad .hName{font-size:15px;font-weight:800;margin-top:5px;color:#7a5a2a}
+.homeQuad .hSub{font-size:11.5px;color:#9a8668;margin-top:3px}
+.homeQuad .card.hasWrong{border:1.5px solid #e6a87c;background:linear-gradient(145deg,#fffdf8,#fff4ea)}
+.hubRow{display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px 15px}
+.hubRow .hrIco{font-size:30px;width:38px;text-align:center;flex:none}
+.hubRow .hrBody{flex:1;min-width:0}
+.hubRow .hrBody b{display:block;font-size:15.5px;color:#6f572f}
+.hubRow .hrBody small{display:block;font-size:12px;color:#9a835f;margin-top:2px}
+.hubRow .hrMeta{font-size:11.5px;font-weight:700;color:#b8781f;margin-top:4px}
+.hubRow .hrArr{font-size:18px;color:#c5a360}
 </style>
 </head>
 <body>
@@ -525,6 +544,9 @@ body {
 
   <main id="screens">
     <section id="scr-home" class="screen"></section>
+    <section id="scr-basics" class="screen"></section>
+    <section id="scr-writingHub" class="screen"></section>
+    <section id="scr-wrongHub" class="screen"></section>
     <section id="scr-reading" class="screen"></section>
     <section id="scr-reader" class="screen"></section>
     <section id="scr-pinyin" class="screen"></section>
@@ -569,12 +591,10 @@ body {
   </main>
 
   <nav id="tabbar">
-    <button class="tab on" data-tab="home"><span class="ti">🏕️</span><span class="tn">营地</span></button>
+    <button class="tab on" data-tab="home"><span class="ti">🏠</span><span class="tn">首页</span></button>
+    <button class="tab" data-tab="basics"><span class="ti">🎯</span><span class="tn">基础</span></button>
     <button class="tab" data-tab="reading"><span class="ti">📖</span><span class="tn">阅读</span></button>
-    <button class="tab" data-tab="pinyin"><span class="ti">🔤</span><span class="tn">拼音</span></button>
-    <button class="tab" data-tab="map"><span class="ti">🗺️</span><span class="tn">寻宝</span></button>
-    <button class="tab" data-tab="idea"><span class="ti">💡</span><span class="tn">脑洞</span></button>
-    <button class="tab" data-tab="gems"><span class="ti">💎</span><span class="tn">宝库</span></button>
+    <button class="tab" data-tab="writing"><span class="ti">✍️</span><span class="tn">写作</span></button>
   </nav>
 </div>
 <div id="toast"></div>
