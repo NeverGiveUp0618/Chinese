@@ -77,22 +77,27 @@ ok(document.querySelector("#sc-guideDetail").textContent.includes("大白话讲�
 document.querySelector("#btnMarkRead").click();
 ok(window.__cnV2.loadWallet().coins === 54, "读懂打卡奖励 +4 金币");
 
-// 5. 字词 PK 完整打完 10 题（双侧垂直得分柱 + 极速自动下一题 + 结算页集中显示解析）
+// 5. 字词 PK 完整打完 10 题（在线匹配动画 + 双侧垂直得分柱 + 亮出对手答案 + 极速自动下一题 + 结算页解析）
 const origSetTimeout = window.setTimeout;
 let pendingAutoNext = null;
+let matchQueue = [];
 window.setTimeout = (fn, ms) => {
-  if (ms === 680 || ms === 760) { pendingAutoNext = fn; return 999; }
+  if (ms === 820 || ms === 950) { pendingAutoNext = fn; return 999; }
+  if (ms === 1100 || ms === 550) { matchQueue.push(fn); return 998; }
   return origSetTimeout(fn, ms);
 };
 window.__cnV2.go("word");
-ok(document.querySelector("#sc-word").textContent.includes("PK 对战"), "字词赛入口渲染");
+ok(document.querySelector("#sc-word").textContent.includes("在线 PK"), "字词赛入口渲染");
 document.querySelector("#btnStartWord").click();
+ok(document.querySelector("#sc-play").textContent.includes("正在寻找"), "字词 PK 启动在线匹配动画");
+while (matchQueue.length) { const fn = matchQueue.shift(); fn(); }
 for (let i = 0; i < 10; i++) {
   ok(!!document.querySelector("#myBar") && !!document.querySelector("#rvBar"), `PK 第 ${i + 1} 题存在左右双侧垂直得分柱`);
   const btns = document.querySelectorAll("#optWrap .optBtn");
   ok(btns.length === 4, `PK 第 ${i + 1} 题有4个选项`);
   pendingAutoNext = null;
   btns[0].click();
+  ok(!!document.querySelector(".rvPick"), `PK 第 ${i + 1} 题答完立刻亮出对手所选答案`);
   ok(document.querySelector("#btnNext").style.display === "none", `PK 第 ${i + 1} 题隐藏手动下一题按钮`);
   ok(typeof pendingAutoNext === "function", `PK 第 ${i + 1} 题触发极速自动下一题定时器`);
   pendingAutoNext();
@@ -102,7 +107,7 @@ ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘�
 const walletAfterPk = window.__cnV2.loadWallet();
 ok(walletAfterPk.coins > 54, "PK 完成后共享钱包金币增加");
 
-// 6. 字词计时榜完整打完 10 题（同样自动下一题 + 结算页解析）
+// 6. 字词计时榜完整打完 10 题（验证 29 人排行榜与个人排位）
 window.__cnV2.go("word");
 document.querySelector('[data-wm="time"]').click();
 document.querySelector("#btnStartWord").click();
@@ -116,7 +121,8 @@ window.setTimeout = origSetTimeout;
 ok(document.querySelector("#sc-play").textContent.includes("冲刺完成"), "计时赛结算正常");
 ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "计时赛结算页集中显示本轮解析");
 window.__cnV2.go("word");
-ok(document.querySelector("#sc-word").textContent.includes("极速计时排行榜"), "计时榜更新展示");
+ok(document.querySelector("#sc-word").textContent.includes("29 人在榜"), "排行榜含 28 位同学+自己共 29 人");
+ok(document.querySelector("#sc-word").textContent.includes("我的排名：第"), "排行榜高亮显示我的排名位置");
 
 // 7. 错题本连续答对 2 次自动攻克
 window.__cnV2.go("wrong");

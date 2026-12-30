@@ -228,8 +228,78 @@
   const TAB_SCREENS = new Set(["home", "word", "wrong", "stats"]);
   let prevScreen = "home";
   let playState = null;
+  let matchTimer = null;
+  let matchSpin = null;
+
+  /* 真实感在线同学匹配池（含地区、等级，根据胜负动态微调实力） */
+  const ONLINE_PEERS = [
+    { name: "林小柚", city: "绵阳", lv: 7,  avatar: "🐰", acc: 0.65, minMs: 3600, maxMs: 6500 },
+    { name: "陈思源", city: "成都", lv: 9,  avatar: "🦊", acc: 0.78, minMs: 2800, maxMs: 5200 },
+    { name: "苏婉清", city: "绵阳", lv: 10, avatar: "🐱", acc: 0.82, minMs: 2500, maxMs: 4800 },
+    { name: "周子墨", city: "德阳", lv: 8,  avatar: "🐼", acc: 0.72, minMs: 3100, maxMs: 5800 },
+    { name: "陆景行", city: "成都", lv: 11, avatar: "🦁", acc: 0.86, minMs: 2200, maxMs: 4200 },
+    { name: "沈星河", city: "绵阳", lv: 8,  avatar: "🐶", acc: 0.74, minMs: 3000, maxMs: 5600 },
+    { name: "顾清欢", city: "乐山", lv: 9,  avatar: "🦉", acc: 0.80, minMs: 2600, maxMs: 5000 },
+    { name: "程梓轩", city: "成都", lv: 7,  avatar: "🐻", acc: 0.68, minMs: 3400, maxMs: 6200 },
+    { name: "许知夏", city: "绵阳", lv: 10, avatar: "🦋", acc: 0.84, minMs: 2400, maxMs: 4500 },
+    { name: "江念安", city: "南充", lv: 8,  avatar: "🐥", acc: 0.70, minMs: 3300, maxMs: 6000 },
+    { name: "宋明远", city: "成都", lv: 12, avatar: "🐯", acc: 0.88, minMs: 2000, maxMs: 3900 },
+    { name: "唐可欣", city: "绵阳", lv: 9,  avatar: "🐨", acc: 0.76, minMs: 2900, maxMs: 5400 },
+    { name: "叶锦程", city: "宜宾", lv: 7,  avatar: "🐸", acc: 0.66, minMs: 3500, maxMs: 6400 },
+    { name: "温初夏", city: "绵阳", lv: 10, avatar: "🦄", acc: 0.82, minMs: 2500, maxMs: 4700 },
+    { name: "白景瑜", city: "成都", lv: 9,  avatar: "🐧", acc: 0.78, minMs: 2700, maxMs: 5100 },
+    { name: "韩沐辰", city: "绵阳", lv: 8,  avatar: "🐹", acc: 0.72, minMs: 3200, maxMs: 5900 }
+  ];
+
+  const SEED_BOARD = [
+    { name: "宋明远", city: "成都", right: 10, total: 10, sec: 13.2 },
+    { name: "陆景行", city: "成都", right: 10, total: 10, sec: 14.6 },
+    { name: "许知夏", city: "绵阳", right: 10, total: 10, sec: 16.0 },
+    { name: "苏婉清", city: "绵阳", right: 10, total: 10, sec: 17.5 },
+    { name: "温初夏", city: "绵阳", right: 10, total: 10, sec: 19.3 },
+    { name: "顾清欢", city: "乐山", right: 10, total: 10, sec: 21.8 },
+    { name: "白景瑜", city: "成都", right: 10, total: 10, sec: 24.1 },
+    { name: "陈思源", city: "成都", right: 9,  total: 10, sec: 16.2 },
+    { name: "唐可欣", city: "绵阳", right: 9,  total: 10, sec: 18.1 },
+    { name: "沈星河", city: "绵阳", right: 9,  total: 10, sec: 19.8 },
+    { name: "周子墨", city: "德阳", right: 9,  total: 10, sec: 22.0 },
+    { name: "韩沐辰", city: "绵阳", right: 9,  total: 10, sec: 24.4 },
+    { name: "夏知意", city: "成都", right: 9,  total: 10, sec: 26.5 },
+    { name: "傅清泽", city: "绵阳", right: 9,  total: 10, sec: 28.9 },
+    { name: "江念安", city: "南充", right: 8,  total: 10, sec: 19.4 },
+    { name: "乔安然", city: "成都", right: 8,  total: 10, sec: 21.2 },
+    { name: "程梓轩", city: "成都", right: 8,  total: 10, sec: 23.0 },
+    { name: "谢云舟", city: "绵阳", right: 8,  total: 10, sec: 25.4 },
+    { name: "林小柚", city: "绵阳", right: 8,  total: 10, sec: 27.6 },
+    { name: "叶锦程", city: "宜宾", right: 8,  total: 10, sec: 30.1 },
+    { name: "何乐安", city: "绵阳", right: 7,  total: 10, sec: 22.8 },
+    { name: "罗子涵", city: "成都", right: 7,  total: 10, sec: 25.5 },
+    { name: "高语桐", city: "德阳", right: 7,  total: 10, sec: 28.2 },
+    { name: "郑浩宇", city: "绵阳", right: 7,  total: 10, sec: 31.0 },
+    { name: "梁思琪", city: "成都", right: 7,  total: 10, sec: 34.2 },
+    { name: "冯嘉豪", city: "乐山", right: 6,  total: 10, sec: 29.4 },
+    { name: "董雨晨", city: "绵阳", right: 6,  total: 10, sec: 33.7 },
+    { name: "曹梓铭", city: "南充", right: 6,  total: 10, sec: 38.1 }
+  ];
+
+  function pickMatchedPeer() {
+    const streak = V2.pkStats.loseStreak || 0;
+    const pool = streak >= 2 ? ONLINE_PEERS.filter(p => p.acc <= 0.74) : ONLINE_PEERS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function buildLeaderboard() {
+    const myBest = V2.wordRanks[0] || null;
+    const rows = SEED_BOARD.map(x => ({ ...x, isMe: false }));
+    if (myBest) rows.push({ name: "我", city: "本机最高", right: myBest.right, total: myBest.total, sec: myBest.sec, isMe: true });
+    rows.sort((a, b) => (b.right / b.total) - (a.right / a.total) || a.sec - b.sec);
+    const myIdx = rows.findIndex(r => r.isMe);
+    return { rows, myRank: myIdx >= 0 ? myIdx + 1 : null, totalUsers: rows.length, myBest };
+  }
 
   function clearPlayTimers() {
+    if (matchTimer) { clearTimeout(matchTimer); matchTimer = null; }
+    if (matchSpin) { clearInterval(matchSpin); matchSpin = null; }
     if (!playState) return;
     if (playState.tickTimer) { clearInterval(playState.tickTimer); playState.tickTimer = null; }
     if (playState.rivalTimer) { clearTimeout(playState.rivalTimer); playState.rivalTimer = null; }
@@ -314,64 +384,71 @@
    * ========================================================= */
   let wordMode = "pk";
   let wordKind = "mix";
-  let rivalId = "easy";
 
   function renderWordHub() {
-    const ranks = V2.wordRanks.slice(0, 5);
+    const lb = buildLeaderboard();
+    const beatPct = lb.myRank ? Math.max(1, Math.round((1 - (lb.myRank - 1) / lb.totalUsers) * 100)) : 0;
+    const visibleIdx = new Set();
+    for (let i = 0; i < Math.min(8, lb.rows.length); i++) visibleIdx.add(i);
+    if (lb.myRank && lb.myRank > 8) {
+      for (let i = Math.max(8, lb.myRank - 2); i <= Math.min(lb.rows.length - 1, lb.myRank); i++) visibleIdx.add(i);
+    }
+    const sortedIdx = Array.from(visibleIdx).sort((a, b) => a - b);
+    let boardHtml = "";
+    sortedIdx.forEach((idx, pos) => {
+      if (pos > 0 && idx - sortedIdx[pos - 1] > 1) boardHtml += `<div class="rankDots">• • •</div>`;
+      const r = lb.rows[idx];
+      boardHtml += `
+        <div class="rankRow ${r.isMe ? "me" : ""}">
+          <span class="rankNo ${idx < 3 ? "top1" : ""}">${idx + 1}</span>
+          <div>
+            <div class="rankAcc">${esc(r.name)}${r.isMe ? "（我）" : ""}</div>
+            <div class="rankMeta">${esc(r.city)}</div>
+          </div>
+          <div class="rankPct">${r.right}/${r.total} 对</div>
+          <div class="rankTime">${r.sec.toFixed(1)}s</div>
+        </div>
+      `;
+    });
+
     $("#sc-word").innerHTML = `
       <div class="wordSplit">
-        <div class="panel">
-          <div class="seg">
-            <button class="${wordMode === "pk" ? "on" : ""}" data-wm="pk">⚔️ PK 对战</button>
-            <button class="${wordMode === "time" ? "on" : ""}" data-wm="time">⏱️ 极速计时</button>
+        <div class="panel" style="padding:18px 16px">
+          <button class="btnPrimary" id="btnStartWord" style="height:54px;font-size:17px;margin-bottom:14px">
+            ${wordMode === "pk" ? "⚔️ 匹配对手 · 字词 PK（10 题）" : "⏱️ 开始字词极速冲榜（10 题）"}
+          </button>
+
+          <div class="seg" style="margin-bottom:10px">
+            <button class="${wordMode === "pk" ? "on" : ""}" data-wm="pk">⚔️ 在线 PK</button>
+            <button class="${wordMode === "time" ? "on" : ""}" data-wm="time">⏱️ 极速冲榜</button>
           </div>
 
-          <div class="seg col3">
+          <div class="seg col3" style="margin-bottom:10px">
             <button class="${wordKind === "mix" ? "on" : ""}" data-wk="mix">混合出题</button>
             <button class="${wordKind === "p2w" ? "on" : ""}" data-wk="p2w">看音选词</button>
             <button class="${wordKind === "w2p" ? "on" : ""}" data-wk="w2p">看词选音</button>
           </div>
 
-          ${wordMode === "pk" ? `
-            <div class="panelHead" style="margin-bottom:8px"><h3>选择对手</h3><span>胜场 ${V2.pkStats.win}/${V2.pkStats.total}</span></div>
-            <div class="rivalGrid">
-              ${DATA.PK_RIVALS.map(r => `
-                <div class="rvCard ${rivalId === r.id ? "on" : ""}" data-rv="${r.id}">
-                  <div class="rvIco">${r.avatar}</div>
-                  <b>${r.name}</b>
-                  <small>奖 🪙+${r.reward}</small>
-                </div>
-              `).join("")}
-            </div>
-            <button class="btnPrimary" id="btnStartWord">⚔️ 开始 10 题字词 PK</button>
-          ` : `
-            <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55;margin-bottom:14px">
-              10 道校内高频字词冲刺，答对直接跳分并自动下一题，结算页集中复盘解析！
-            </p>
-            <button class="btnPrimary" id="btnStartWord">⏱️ 开始 10 题极速计时</button>
-          `}
+          <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55">
+            ${wordMode === "pk" ? `已匹配对战 ${V2.pkStats.total} 场（胜 ${V2.pkStats.win} 场），自动匹配同年级在线同学！` : "10 道校内高频字词极速冲刺，成绩自动排入同年级总榜！"}
+          </p>
         </div>
 
         <div class="panel">
-          <div class="panelHead"><h3>🏆 极速计时排行榜</h3><span>Top 5</span></div>
-          ${ranks.length ? ranks.map((r, i) => `
-            <div class="rankRow">
-              <span class="rankNo ${i === 0 ? "top1" : ""}">${i + 1}</span>
-              <div>
-                <div class="rankAcc">${r.kindLabel}</div>
-                <div class="rankMeta">${r.date}</div>
-              </div>
-              <div class="rankPct">${r.right}/${r.total} 对</div>
-              <div class="rankTime">${r.sec.toFixed(1)}s</div>
+          <div class="panelHead"><h3>🏆 四上字词同年级排行榜</h3><span>${lb.totalUsers} 人在榜</span></div>
+          <div class="myRankCard">
+            <div>
+              <b>${lb.myRank ? `🏅 我的排名：第 ${lb.myRank} 名` : "🏅 暂未上榜"}</b>
+              <small>${lb.myRank ? `超越 ${beatPct}% 的同学 · 最佳 ${lb.myBest.right}/${lb.myBest.total} (${lb.myBest.sec.toFixed(1)}s)` : "完成一轮「极速冲榜」立即解锁排名"}</small>
             </div>
-          `).join("") : `<div style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 0">完成一轮「极速计时」即可上榜</div>`}
+          </div>
+          <div class="rankScroll">${boardHtml}</div>
         </div>
       </div>
     `;
 
     $("#sc-word").querySelectorAll("[data-wm]").forEach(b => b.onclick = () => { wordMode = b.dataset.wm; renderWordHub(); });
     $("#sc-word").querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { wordKind = b.dataset.wk; renderWordHub(); });
-    $("#sc-word").querySelectorAll("[data-rv]").forEach(c => c.onclick = () => { rivalId = c.dataset.rv; renderWordHub(); });
     $("#btnStartWord").onclick = startWordSession;
   }
 
@@ -387,10 +464,10 @@
     const deck = buildWordDeck(wordKind, 10);
     const kindLabel = wordKind === "mix" ? "混合出题" : wordKind === "p2w" ? "看音选词" : "看词选音";
     if (wordMode === "pk") {
-      const rival = DATA.PK_RIVALS.find(r => r.id === rivalId) || DATA.PK_RIVALS[0];
-      startPlay({ mode: "pk", title: `PK · ${rival.name}`, deck, rival, kindLabel });
+      const rival = pickMatchedPeer();
+      startPlay({ mode: "pk", title: "字词在线 PK", deck, rival, kindLabel });
     } else {
-      startPlay({ mode: "time", title: `计时赛 · ${kindLabel}`, deck, kindLabel });
+      startPlay({ mode: "time", title: `极速冲榜 · ${kindLabel}`, deck, kindLabel });
     }
   }
 
@@ -512,15 +589,13 @@
   /* =========================================================
    * 5. 统一答题舞台
    * ========================================================= */
-  function startPlay(cfg) {
-    clearPlayTimers();
+  function launchPlayNow(cfg) {
     playState = {
       ...cfg, idx: 0, right: 0, streak: 0, maxStreak: 0,
-      myScore: 0, rivalScore: 0, rivalAnswered: false, rivalRight: false,
+      myScore: 0, rivalScore: 0, rivalAnswered: false, rivalRight: false, rivalChoice: 0,
       locked: false, startAt: Date.now(), tickTimer: null, rivalTimer: null, nextTimer: null,
       masteredNow: 0, records: []
     };
-    go("play", cfg.title);
     renderPlayQuestion();
     if (playState.mode === "time" || playState.mode === "pk") {
       playState.tickTimer = setInterval(() => {
@@ -528,6 +603,57 @@
         if (el && playState) el.textContent = ((Date.now() - playState.startAt) / 1000).toFixed(1) + "s";
       }, 100);
     }
+  }
+
+  function startPlay(cfg) {
+    clearPlayTimers();
+    go("play", cfg.title);
+    if (cfg.mode !== "pk") {
+      launchPlayNow(cfg);
+      return;
+    }
+
+    // 真实感在线匹配对手动画
+    const rival = cfg.rival || pickMatchedPeer();
+    cfg.rival = rival;
+    $("#sc-play").innerHTML = `
+      <div class="matchWrap">
+        <div class="matchStatus" id="matchStatus">🔍 正在寻找四年级在线对手…</div>
+        <div class="matchRow">
+          <div>
+            <div class="matchAvatar">👧</div>
+            <div class="matchName">我</div>
+            <div class="matchSub">准备就绪</div>
+          </div>
+          <div class="matchVs">VS</div>
+          <div>
+            <div class="matchAvatar rival pulse" id="mAva">❓</div>
+            <div class="matchName" id="mName">匹配中…</div>
+            <div class="matchSub" id="mSub">搜索同年级同学</div>
+          </div>
+        </div>
+      </div>
+    `;
+    let spinIdx = 0;
+    matchSpin = setInterval(() => {
+      const p = ONLINE_PEERS[spinIdx++ % ONLINE_PEERS.length];
+      const a = $("#mAva"), n = $("#mName"), s = $("#mSub");
+      if (a) a.textContent = p.avatar;
+      if (n) n.textContent = p.name;
+      if (s) s.textContent = `${p.city} · Lv.${p.lv}`;
+    }, 110);
+
+    matchTimer = setTimeout(() => {
+      if (matchSpin) { clearInterval(matchSpin); matchSpin = null; }
+      const st = $("#matchStatus"), a = $("#mAva"), n = $("#mName"), s = $("#mSub");
+      if (st) st.textContent = `⚡ 匹配成功！即将开始对战`;
+      if (a) { a.textContent = rival.avatar; a.classList.remove("pulse"); }
+      if (n) n.textContent = rival.name;
+      if (s) s.textContent = `${rival.city} · Lv.${rival.lv}`;
+      matchTimer = setTimeout(() => {
+        launchPlayNow(cfg);
+      }, 550);
+    }, 1100);
   }
 
   function renderPlayQuestion() {
@@ -553,7 +679,7 @@
         <div class="hudBar" style="padding:8px 14px;margin-bottom:10px">
           <div class="hudPlayer"><b>👧 我</b></div>
           <div class="hudMid"><div class="tClock" id="liveTimer">${((Date.now() - ps.startAt) / 1000).toFixed(1)}s</div><div class="tStep">${ps.idx + 1} / ${ps.deck.length}</div></div>
-          <div class="hudPlayer right"><b>${ps.rival.avatar} ${ps.rival.name}</b></div>
+          <div class="hudPlayer right"><b>${ps.rival.avatar} ${ps.rival.name}</b><div id="rvState" style="font-size:10.5px;color:var(--ink-3)">思考中…</div></div>
         </div>
       ` : `
         <div class="hudBar">
@@ -602,9 +728,17 @@
       const rv = ps.rival;
       const delay = rv.minMs + Math.random() * (rv.maxMs - rv.minMs);
       ps.rivalRight = Math.random() < rv.acc;
+      if (ps.rivalRight) {
+        ps.rivalChoice = q.ans;
+      } else {
+        const wrongIdx = [0, 1, 2, 3].filter(i => i !== q.ans);
+        ps.rivalChoice = wrongIdx[Math.floor(Math.random() * wrongIdx.length)];
+      }
       ps.rivalTimer = setTimeout(() => {
         if (!playState || playState.idx !== ps.idx) return;
         ps.rivalAnswered = true;
+        const st = $("#rvState");
+        if (st) st.textContent = "已作答 ⚡";
       }, delay);
     }
 
@@ -646,11 +780,22 @@
     if (ps.mode === "pk") {
       if (ok) { gained = ps.rivalAnswered ? 12 : 16; ps.myScore += gained; }
       if (ps.rivalRight) ps.rivalScore += ps.rivalAnswered ? 16 : 12;
-      const ms = $("#myScore"), rs = $("#rvScore"), mb = $("#myBar"), rb = $("#rvBar");
+      const ms = $("#myScore"), rs = $("#rvScore"), mb = $("#myBar"), rb = $("#rvBar"), st = $("#rvState");
       if (ms) ms.textContent = ps.myScore;
       if (rs) rs.textContent = ps.rivalScore;
       if (mb) { mb.style.height = `${Math.min(100, Math.round((ps.myScore / 160) * 100))}%`; if (ok) mb.classList.add("pulse"); }
       if (rb) { rb.style.height = `${Math.min(100, Math.round((ps.rivalScore / 160) * 100))}%`; if (ps.rivalRight) rb.classList.add("pulse"); }
+      if (st) st.textContent = ps.rivalRight ? "答对了 ✓" : "答错了 ✕";
+
+      // 亮出对手所选答案（贴在对应按钮右下角，真实联机感）
+      const rvBtn = $("#optWrap").querySelector(`[data-i="${ps.rivalChoice}"]`);
+      if (rvBtn) {
+        if (!ps.rivalRight) rvBtn.classList.add("rvMark");
+        const tag = document.createElement("span");
+        tag.className = `rvPick ${ps.rivalRight ? "ok" : "no"}`;
+        tag.textContent = `${ps.rival.avatar} ${ps.rivalRight ? "✓" : "✕"}`;
+        rvBtn.appendChild(tag);
+      }
     } else if (ps.mode === "time" && ok) {
       gained = 10;
     }
@@ -658,7 +803,7 @@
     const fb = $("#fbBox");
     const nextBtn = $("#btnNext");
 
-    // 字词对战（PK / 计时赛）：答对直接在选项正中大号上升渐隐，完整走完动画再自动下一题
+    // 字词对战（PK / 计时赛）：答对在按钮右上侧大号上升渐隐（不挡文字），完整走完动画自动下一题
     if (ps.mode === "pk" || ps.mode === "time") {
       if (ok && gained > 0) {
         const rightBtn = $("#optWrap").querySelector(`[data-i="${choice}"]`);
@@ -675,7 +820,7 @@
         if (!playState || playState.idx !== ps.idx) return;
         ps.idx++;
         renderPlayQuestion();
-      }, ok ? 680 : 760);
+      }, ok ? 820 : 950);
       return;
     }
 
@@ -717,10 +862,10 @@
     if (ps.mode === "pk") {
       V2.pkStats.total++;
       if (ps.myScore >= ps.rivalScore) {
-        V2.pkStats.win++; coins = ps.rival.reward; if (acc >= 80) tickets = 1;
+        V2.pkStats.win++; V2.pkStats.loseStreak = 0; coins = 20; if (acc >= 80) tickets = 1;
         headline = `战胜了 ${ps.rival.name}`;
       } else {
-        coins = Math.round(ps.rival.reward * 0.5);
+        V2.pkStats.loseStreak = (V2.pkStats.loseStreak || 0) + 1; coins = 10;
         headline = `惜败给 ${ps.rival.name}`;
       }
       V2.pkStats.bestScore = Math.max(V2.pkStats.bestScore, ps.myScore);
