@@ -548,7 +548,8 @@
       tickTimer: null,
       rivalTimer: null,
       nextTimer: null,
-      masteredNow: 0
+      masteredNow: 0,
+      records: []
     };
     go("play", cfg.title);
     renderPlayQuestion();
@@ -641,6 +642,9 @@
       else if (i === choice && !ok) b.classList.add("wrong");
     });
 
+    // 记录本轮作答用于结算页集中复盘
+    ps.records.push({ q, choice, ok });
+
     // 计分与存档
     recordCatStat(q.cat || "word", ok, q.id);
     if (ok) {
@@ -666,19 +670,26 @@
     }
 
     const fb = $("#fbBox");
-    fb.className = `fbBox show ${ok ? "ok" : "no"}`;
-    fb.innerHTML = `<b>${ok ? "✅ 回答正确！" : "❌ 答错了，已记入错题本"}</b>${esc(q.tip || q.note || "")}`;
-
-    // 计时赛答对时快速自动推进，答错或长阅读题留给孩子看解析
     const nextBtn = $("#btnNext");
-    nextBtn.style.display = "block";
-    if (ps.mode === "time" && ok) {
+
+    // 字词对战（PK / 计时赛）：点完仅显示对错并自动下一题，最后结算页集中展示解析
+    if (ps.mode === "pk" || ps.mode === "time") {
+      fb.className = `fbBox show ${ok ? "ok" : "no"}`;
+      fb.innerHTML = ok
+        ? `<b>✅ 正确！</b>`
+        : `<b>❌ 选错了 · 正确答案：${esc(q.opts[q.ans])}</b>`;
+      nextBtn.style.display = "none";
       ps.nextTimer = setTimeout(() => {
         if (!playState || playState.idx !== ps.idx) return;
         ps.idx++;
         renderPlayQuestion();
-      }, 450);
+      }, ok ? 550 : 850);
+      return;
     }
+
+    fb.className = `fbBox show ${ok ? "ok" : "no"}`;
+    fb.innerHTML = `<b>${ok ? "✅ 回答正确！" : "❌ 答错了，已记入错题本"}</b>${esc(q.tip || q.note || "")}`;
+    nextBtn.style.display = "block";
   }
 
   function renderPlayDone() {
@@ -725,6 +736,28 @@
     saveRoot();
     addReward(coins, tickets);
 
+    const reviewHtml = (ps.records && ps.records.length && (ps.mode === "pk" || ps.mode === "time")) ? (() => {
+      const wrongRecs = ps.records.filter(r => !r.ok);
+      const rightRecs = ps.records.filter(r => r.ok);
+      const renderRec = (r, isWrong) => `
+        <div class="wItem ${isWrong ? "" : "done"}" style="text-align:left;padding:11px 12px;margin-bottom:8px">
+          <div class="wMeta">
+            <span class="badge ${isWrong ? "red" : "green"}">${isWrong ? "❌ 答错（已入错题本）" : "✅ 答对"}</span>
+            <span class="badge">${esc(r.q.unit || "高频字词")}</span>
+          </div>
+          <div class="wQ" style="margin-bottom:4px">${esc(r.q.q)} → <b style="color:#4a7c36">${esc(r.q.opts[r.q.ans])}</b>${isWrong ? ` <span style="color:#b94a48;font-size:12px">（你选了：${esc(r.q.opts[r.choice])}）</span>` : ""}</div>
+          <div style="font-size:12px;color:#7a6445;line-height:1.55">💡 ${esc(r.q.tip || r.q.note || "")}</div>
+        </div>
+      `;
+      return `
+        <div class="card" style="text-align:left">
+          <div class="secTitle" style="margin-top:0">📝 本轮字词复盘与解析 <small>错 ${wrongRecs.length} · 对 ${rightRecs.length}</small></div>
+          ${wrongRecs.length ? wrongRecs.map(r => renderRec(r, true)).join("") : `<div class="badge green" style="margin-bottom:10px">🎉 全部答对，零失误！</div>`}
+          ${rightRecs.length ? `<details ${wrongRecs.length ? "" : "open"} style="margin-top:6px"><summary style="cursor:pointer;font-size:13px;font-weight:800;color:#8a6428;padding:4px 0">查看答对的 ${rightRecs.length} 题解析 ▾</summary><div style="margin-top:8px">${rightRecs.map(r => renderRec(r, false)).join("")}</div></details>` : ""}
+        </div>
+      `;
+    })() : "";
+
     $("#sc-play").innerHTML = `
       <div class="card heroCard" style="text-align:center">
         <div style="font-size:40px;margin-bottom:6px">${acc >= 80 ? "🏆" : "🌟"}</div>
@@ -743,6 +776,7 @@
           <button class="btn" id="btnReplay">再来一轮</button>
         </div>
       </div>
+      ${reviewHtml}
     `;
 
     $("#btnBackHub").onclick = () => go(ps.mode === "pk" || ps.mode === "time" ? "word" : ps.mode === "wrong" ? "wrong" : "home");

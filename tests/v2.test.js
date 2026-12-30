@@ -15,8 +15,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=53') && html.includes('v2-app.js?v=53'), "index.html 引入带 ?v=53 的 v2 脚本");
-ok(swJs.includes('chinese-boost-v53') && swJs.includes('./v2-data.js?v=53') && swJs.includes('./v2-app.js?v=53'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=54') && html.includes('v2-app.js?v=54'), "index.html 引入带 ?v=54 的 v2 脚本");
+ok(swJs.includes('chinese-boost-v54') && swJs.includes('./v2-data.js?v=54') && swJs.includes('./v2-app.js?v=54'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -67,29 +67,43 @@ ok(document.querySelector("#coinNum").textContent === "50", "正确读取共享�
 ok(document.querySelector("#ticketNum").textContent === "2", "正确读取共享钱包转盘券 2");
 ok(document.querySelector("#sc-home").textContent.includes("四上期末精准提分"), "首页渲染正常");
 
-// 5. 字词 PK 完整打完 10 题
+// 5. 字词 PK 完整打完 10 题（自动下一题 + 结算页集中显示解析）
+const origSetTimeout = window.setTimeout;
+let pendingAutoNext = null;
+window.setTimeout = (fn, ms) => {
+  if (ms === 550 || ms === 850) { pendingAutoNext = fn; return 999; }
+  return origSetTimeout(fn, ms);
+};
 window.__cnV2.go("word");
 ok(document.querySelector("#sc-word").textContent.includes("PK 对战赛"), "字词赛入口渲染");
 document.querySelector("#btnStartWord").click();
 for (let i = 0; i < 10; i++) {
   const btns = document.querySelectorAll("#optWrap .optBtn");
   ok(btns.length === 4, `PK 第 ${i + 1} 题有4个选项`);
+  pendingAutoNext = null;
   btns[0].click();
-  document.querySelector("#btnNext").click();
+  ok(document.querySelector("#btnNext").style.display === "none", `PK 第 ${i + 1} 题隐藏手动下一题按钮`);
+  ok(typeof pendingAutoNext === "function", `PK 第 ${i + 1} 题触发自动下一题定时器`);
+  pendingAutoNext();
 }
 ok(document.querySelector("#sc-play").textContent.includes("最终比分"), "PK 结束结算页显示比分");
+ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "PK 结算页集中显示本轮解析");
 const walletAfterPk = window.__cnV2.loadWallet();
 ok(walletAfterPk.coins > 50, "PK 完成后共享钱包金币增加");
 
-// 6. 字词计时榜完整打完 10 题
+// 6. 字词计时榜完整打完 10 题（同样自动下一题 + 结算页解析）
 window.__cnV2.go("word");
 document.querySelector('[data-wm="time"]').click();
 document.querySelector("#btnStartWord").click();
 for (let i = 0; i < 10; i++) {
+  pendingAutoNext = null;
   document.querySelectorAll("#optWrap .optBtn")[0].click();
-  document.querySelector("#btnNext").click();
+  ok(typeof pendingAutoNext === "function", `计时赛第 ${i + 1} 题触发自动下一题`);
+  pendingAutoNext();
 }
+window.setTimeout = origSetTimeout;
 ok(document.querySelector("#sc-play").textContent.includes("冲刺完成"), "计时赛结算正常");
+ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "计时赛结算页集中显示本轮解析");
 window.__cnV2.go("word");
 ok(document.querySelector("#sc-word").textContent.includes("极速计时 Top 5"), "计时榜更新展示");
 
