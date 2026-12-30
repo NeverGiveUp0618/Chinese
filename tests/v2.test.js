@@ -1,0 +1,131 @@
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const dataJs = fs.readFileSync(path.join(root, "v2-data.js"), "utf8");
+const appJs = fs.readFileSync(path.join(root, "v2-app.js"), "utf8");
+const swJs = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+
+let pass = 0, fail = 0;
+function ok(cond, msg) {
+  if (cond) { pass++; }
+  else { fail++; console.error("FAIL:", msg); }
+}
+
+// 1. 静态与版本一致性检查
+ok(html.includes('v2-data.js?v=53') && html.includes('v2-app.js?v=53'), "index.html 引入带 ?v=53 的 v2 脚本");
+ok(swJs.includes('chinese-boost-v53') && swJs.includes('./v2-data.js?v=53') && swJs.includes('./v2-app.js?v=53'), "sw.js 版本与预缓存一致");
+ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
+ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
+ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
+
+// 2. 启动 jsdom 真实运行环境
+const dom = new JSDOM(html.replace(/<script[^>]*><\/script>/g, ""), {
+  url: "https://nevergiveup0618.github.io/Chinese/",
+  runScripts: "dangerously"
+});
+const { window } = dom;
+const { document } = window;
+// 预置旧存档字段，验证不被破坏
+window.localStorage.setItem("treasureWriting_v1", JSON.stringify({ essays: { old1: { done: true } }, gems: ["好句1"] }));
+window.localStorage.setItem("sharedWallet_v1", JSON.stringify({ coins: 50, tickets: 2 }));
+
+window.eval(dataJs + "\n" + appJs);
+
+const D = window.CN_V2;
+ok(D && D.WRONG_BANK.length === 36, `真卷错题本 36 题（实际 ${D && D.WRONG_BANK.length}）`);
+ok(D.WORD_PK_P2W.length === 60, `看拼音点词语 60 题（实际 ${D.WORD_PK_P2W.length}）`);
+ok(D.WORD_PK_W2P.length === 50, `看词语选拼音 50 题（实际 ${D.WORD_PK_W2P.length}）`);
+ok(D.TOPIC_PACKS.length === 3, "考点提分舱 3 大专项");
+const topicTotal = D.TOPIC_PACKS.reduce((a, p) => a + p.items.length, 0);
+ok(topicTotal === 66, `三大专项共 66 题（实际 ${topicTotal}）`);
+
+// 3. 题库体检（ID 唯一、4选项无重、答案合法）
+const allIds = new Set();
+function auditList(list, label, isWord) {
+  list.forEach((x, idx) => {
+    ok(x.id && !allIds.has(x.id), `${label}[${idx}] id 唯一: ${x.id}`);
+    allIds.add(x.id);
+    ok(Array.isArray(x.opts) && x.opts.length === 4, `${label}[${x.id}] 有4个选项`);
+    ok(new Set(x.opts).size === 4, `${label}[${x.id}] 选项无重复`);
+    if (isWord) {
+      ok(x.opts.includes(x.ans), `${label}[${x.id}] ans 在 opts 中`);
+    } else {
+      ok(typeof x.ans === "number" && x.ans >= 0 && x.ans < 4, `${label}[${x.id}] ans 索引有效`);
+    }
+  });
+}
+auditList(D.WRONG_BANK, "WRONG_BANK", false);
+auditList(D.WORD_PK_P2W, "WORD_PK_P2W", true);
+auditList(D.WORD_PK_W2P, "WORD_PK_W2P", true);
+D.TOPIC_PACKS.forEach(p => auditList(p.items, `TOPIC_${p.id}`, false));
+
+// 4. 首页与钱包检查
+ok(document.querySelector("#coinNum").textContent === "50", "正确读取共享钱包金币 50");
+ok(document.querySelector("#ticketNum").textContent === "2", "正确读取共享钱包转盘券 2");
+ok(document.querySelector("#sc-home").textContent.includes("四上期末精准提分"), "首页渲染正常");
+
+// 5. 字词 PK 完整打完 10 题
+window.__cnV2.go("word");
+ok(document.querySelector("#sc-word").textContent.includes("PK 对战赛"), "字词赛入口渲染");
+document.querySelector("#btnStartWord").click();
+for (let i = 0; i < 10; i++) {
+  const btns = document.querySelectorAll("#optWrap .optBtn");
+  ok(btns.length === 4, `PK 第 ${i + 1} 题有4个选项`);
+  btns[0].click();
+  document.querySelector("#btnNext").click();
+}
+ok(document.querySelector("#sc-play").textContent.includes("最终比分"), "PK 结束结算页显示比分");
+const walletAfterPk = window.__cnV2.loadWallet();
+ok(walletAfterPk.coins > 50, "PK 完成后共享钱包金币增加");
+
+// 6. 字词计时榜完整打完 10 题
+window.__cnV2.go("word");
+document.querySelector('[data-wm="time"]').click();
+document.querySelector("#btnStartWord").click();
+for (let i = 0; i < 10; i++) {
+  document.querySelectorAll("#optWrap .optBtn")[0].click();
+  document.querySelector("#btnNext").click();
+}
+ok(document.querySelector("#sc-play").textContent.includes("冲刺完成"), "计时赛结算正常");
+window.__cnV2.go("word");
+ok(document.querySelector("#sc-word").textContent.includes("极速计时 Top 5"), "计时榜更新展示");
+
+// 7. 错题本连续答对 2 次自动攻克
+window.__cnV2.go("wrong");
+const firstRedoId = D.WRONG_BANK[0].id;
+const correctText = D.WRONG_BANK[0].opts[D.WRONG_BANK[0].ans];
+for (let round = 0; round < 2; round++) {
+  window.__cnV2.go("wrong");
+  const btn = document.querySelector(`[data-redo="${firstRedoId}"]`);
+  ok(!!btn, `错题 ${firstRedoId} 重做按钮存在 (第${round + 1}轮)`);
+  btn.click();
+  const rightBtn = Array.from(document.querySelectorAll("#optWrap .optBtn")).find(b => b.textContent.includes(correctText));
+  ok(!!rightBtn, `找到正确选项按钮 (第${round + 1}轮)`);
+  rightBtn.click();
+  document.querySelector("#btnNext").click();
+}
+const stAfter = window.__cnV2.getAllWrongItems().find(x => x.id === firstRedoId);
+ok(stAfter && stAfter.mastered === true, "错题连续答对 2 次自动标记已攻克");
+
+// 8. 考点提分舱与 10 分钟专练
+window.__cnV2.go("topics");
+ok(document.querySelectorAll("[data-pack]").length === 3, "考点提分舱渲染 3 大专项");
+document.querySelector('[data-pack="reading"]').click();
+ok(document.querySelector("#sc-play").textContent.includes("第 1 / 8 题"), "阅读专项进入 8 题模式");
+
+window.__cnV2.startQuick10();
+ok(document.querySelector("#sc-play").textContent.includes("第 1 / 10 题"), "10分钟专练进入 10 题模式");
+
+// 9. 学情分析页与旧存档保留校验
+window.__cnV2.go("stats");
+ok(document.querySelector("#sc-stats svg polyline") !== null, "学情分析渲染 8 套真卷 SVG 走势图");
+ok(document.querySelector("#sc-stats").textContent.includes("动态提分处方"), "学情分析渲染提分处方");
+const savedRoot = JSON.parse(window.localStorage.getItem("treasureWriting_v1"));
+ok(savedRoot.essays && savedRoot.essays.old1 && savedRoot.essays.old1.done === true, "旧版作文存档完整保留不被覆盖");
+ok(savedRoot.v2 && savedRoot.v2.summary.total >= 22, "新版答题统计已持久化");
+
+console.log(`V2 TESTS DONE: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

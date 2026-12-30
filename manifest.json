@@ -1,6 +1,6 @@
 {
-  "name": "寻宝作文记",
-  "short_name": "寻宝作文",
+  "name": "语文提分营",
+  "short_name": "语文提分",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f5e6c8",
