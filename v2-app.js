@@ -8,6 +8,10 @@
   const STORAGE_KEY = "treasureWriting_v1";
   const WALLET_KEY = "sharedWallet_v1";
   const PARENT_PIN = "223826";
+  const CLOUD_URL = "https://udesvmkirvsdfxwdjccj.supabase.co/rest/v1/family_sync";
+  const CLOUD_KEY = "sb_publishable_v_Cb9YpMTj--S7NJ2sZMeQ_f5ZKQ_nI";
+  const SYNC_CODE_KEY = "familySyncCode_v1";
+  const getSyncCode = () => (localStorage.getItem(SYNC_CODE_KEY) || "223826").trim() || "223826";
 
   const $ = s => document.querySelector(s);
   const todayStr = () => {
@@ -39,6 +43,8 @@
     if (!v.pkStats) v.pkStats = { win: 0, total: 0, bestScore: 0 };
     if (!v.summary) v.summary = { total: 0, right: 0, rounds: 0 };
     if (!v.readGuides) v.readGuides = {};
+    if (!v.recentSessions) v.recentSessions = [];
+    if (!v.todayLog || v.todayLog.date !== todayStr()) v.todayLog = { date: todayStr(), total: 0, right: 0, rounds: 0 };
     DATA.WRONG_BANK.forEach(item => {
       if (!v.wrongState[item.id]) v.wrongState[item.id] = { streak: 0, mastered: false, fromExam: true };
     });
@@ -48,6 +54,52 @@
   let ROOT = loadRoot();
   let V2 = ROOT.v2;
   const saveRoot = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ROOT)); } catch (_) {} };
+
+  /* ---- 静默云端同步（Supabase family_sync，孩子零打扰，家长跨设备实时查看） ---- */
+  function buildCloudPayload() {
+    const wrongs = getAllWrongItems();
+    const mastered = wrongs.filter(x => x.mastered).length;
+    const dims = computeDimensions().map(d => ({ id: d.id, name: d.name, score: d.score, pending: d.pending }));
+    const best = V2.wordRanks && V2.wordRanks[0] ? V2.wordRanks[0].sec : null;
+    const readCount = Object.values(V2.readGuides || {}).filter(Boolean).length;
+    return {
+      today: V2.todayLog && V2.todayLog.date === todayStr() ? V2.todayLog : { date: todayStr(), total: 0, right: 0, rounds: 0 },
+      summary: V2.summary,
+      wrongMastered: mastered,
+      wrongTotal: wrongs.length,
+      bestSec: best,
+      pkStats: V2.pkStats,
+      readGuides: readCount,
+      dims,
+      recentSessions: (V2.recentSessions || []).slice(0, 15),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function pushCloudSync() {
+    if (typeof fetch !== "function") return;
+    try {
+      const code = getSyncCode();
+      fetch(`${CLOUD_URL}?on_conflict=family_code,subject`, {
+        method: "POST",
+        headers: { "apikey": CLOUD_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+        body: JSON.stringify({ family_code: code, subject: "cn", payload: buildCloudPayload(), updated_at: new Date().toISOString() })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  async function fetchCloudCn() {
+    if (typeof fetch !== "function") return null;
+    try {
+      const code = encodeURIComponent(getSyncCode());
+      const res = await fetch(`${CLOUD_URL}?family_code=eq.${code}&subject=eq.cn&select=payload,updated_at`, {
+        headers: { "apikey": CLOUD_KEY }
+      });
+      if (!res.ok) return null;
+      const rows = await res.json();
+      return rows && rows[0] ? rows[0] : null;
+    } catch (_) { return null; }
+  }
 
   function loadWallet() {
     try {
@@ -640,6 +692,20 @@
     const acc = Math.round(ps.right / total * 100);
 
     V2.summary.rounds++;
+    if (!V2.todayLog || V2.todayLog.date !== todayStr()) V2.todayLog = { date: todayStr(), total: 0, right: 0, rounds: 0 };
+    V2.todayLog.rounds++;
+    V2.todayLog.total += total;
+    V2.todayLog.right += ps.right;
+
+    const wrongQs = (ps.records || []).filter(r => !r.ok).map(r => `${r.q.q} → ${r.q.opts[r.q.ans]}`).slice(0, 5);
+    const now = new Date();
+    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    V2.recentSessions.unshift({
+      date: todayStr(), time: hm, title: ps.title || ps.mode,
+      right: ps.right, total, acc, sec: Number(elapsed.toFixed(1)), wrongs: wrongQs
+    });
+    V2.recentSessions = V2.recentSessions.slice(0, 15);
+
     ROOT.daily.date = todayStr();
     if (ps.mode === "pk" || ps.mode === "time") ROOT.daily.hanzi = (ROOT.daily.hanzi || 0) + 1;
     else if (ps.mode === "quick") ROOT.daily.mock = (ROOT.daily.mock || 0) + 1;
@@ -670,6 +736,7 @@
 
     saveRoot();
     addReward(coins, tickets);
+    pushCloudSync();
 
     const reviewHtml = (ps.records && ps.records.length && (ps.mode === "pk" || ps.mode === "time")) ? (() => {
       const wrongRecs = ps.records.filter(r => !r.ok);
@@ -816,6 +883,7 @@
         V2.readGuides[g.id] = true;
         saveRoot();
         addReward(4, 0);
+        pushCloudSync();
         showToast("已标记读懂，奖励 +4 金币！");
       }
       go("guides");
@@ -868,6 +936,13 @@
     const fmtMin = s => s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分`;
 
     $("#sc-stats").innerHTML = `
+      <div class="panel hero">
+        <div class="panelHead" style="margin-bottom:6px"><h3>☁️ 跨设备云端同步</h3><span class="pill green">家庭码 ${esc(getSyncCode())}</span></div>
+        <p style="font-size:12px;color:var(--ink-2);line-height:1.5;margin-bottom:10px">孩子每次完成练习会自动上传云端；家长在自己设备上点下方按钮，即可查看孩子最新做题情况。</p>
+        <button class="btnPrimary" id="btnCloudPull" style="height:42px;font-size:14px">🔄 拉取孩子最新做题记录</button>
+        <div id="cloudBox" style="margin-top:10px"></div>
+      </div>
+
       <div class="statsSplit">
         <div>
           <div class="panel">
@@ -930,6 +1005,39 @@
         `}
       </div>
     `;
+
+    $("#btnCloudPull").onclick = async () => {
+      const box = $("#cloudBox");
+      box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-2);text-align:center;padding:8px">正在同步云端记录…</div>`;
+      const row = await fetchCloudCn();
+      if (!row || !row.payload) {
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-3);text-align:center;padding:8px">云端暂无记录（孩子完成任意一轮练习后会自动同步上来）</div>`;
+        return;
+      }
+      const p = row.payload;
+      const td = p.today || {};
+      const isToday = td.date === todayStr();
+      const upStr = row.updated_at ? new Date(row.updated_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      const recs = (p.recentSessions || []).slice(0, 6);
+      box.innerHTML = `
+        <div class="kpiGrid" style="margin:6px 0 10px">
+          <div class="kpi"><b>${isToday ? `${td.total || 0}题` : "0题"}</b><span>今日刷题</span></div>
+          <div class="kpi"><b>${isToday && td.total ? Math.round((td.right || 0) / td.total * 100) + "%" : "--"}</b><span>今日正确率</span></div>
+          <div class="kpi"><b>${p.wrongMastered || 0}/${p.wrongTotal || 36}</b><span>错题攻克</span></div>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">最近更新：${esc(upStr)} · 累计 ${p.summary ? p.summary.total : 0} 题 · 已读讲义 ${p.readGuides || 0} 讲</div>
+        ${recs.length ? recs.map(r => `
+          <div style="padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:6px;font-size:12px">
+            <div style="display:flex;justify-content:space-between;font-weight:800;color:var(--ink)">
+              <span>${esc(r.title)}</span>
+              <span style="color:${r.acc >= 80 ? "var(--ok)" : "var(--err)"}">${r.right}/${r.total} (${r.acc}%)</span>
+            </div>
+            <div style="color:var(--ink-3);margin-top:2px">${esc(r.date)} ${esc(r.time)} · 用时 ${r.sec}s</div>
+            ${r.wrongs && r.wrongs.length ? `<div style="color:var(--err);margin-top:4px;line-height:1.45">错题：${r.wrongs.map(esc).join("；")}</div>` : ""}
+          </div>
+        `).join("") : ""}
+      `;
+    };
 
     $("#sc-stats").querySelectorAll("[data-rx]").forEach(b => b.onclick = () => {
       const id = b.dataset.rx;
