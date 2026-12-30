@@ -5,6 +5,7 @@ const { JSDOM } = require("jsdom");
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const dataJs = fs.readFileSync(path.join(root, "v2-data.js"), "utf8");
+const guidesJs = fs.readFileSync(path.join(root, "v2-guides.js"), "utf8");
 const appJs = fs.readFileSync(path.join(root, "v2-app.js"), "utf8");
 const swJs = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 
@@ -15,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=54') && html.includes('v2-app.js?v=54'), "index.html 引入带 ?v=54 的 v2 脚本");
-ok(swJs.includes('chinese-boost-v54') && swJs.includes('./v2-data.js?v=54') && swJs.includes('./v2-app.js?v=54'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=55') && html.includes('v2-guides.js?v=55') && html.includes('v2-app.js?v=55'), "index.html 引入带 ?v=55 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v55') && swJs.includes('./v2-data.js?v=55') && swJs.includes('./v2-guides.js?v=55') && swJs.includes('./v2-app.js?v=55'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -32,7 +33,7 @@ const { document } = window;
 window.localStorage.setItem("treasureWriting_v1", JSON.stringify({ essays: { old1: { done: true } }, gems: ["好句1"] }));
 window.localStorage.setItem("sharedWallet_v1", JSON.stringify({ coins: 50, tickets: 2 }));
 
-window.eval(dataJs + "\n" + appJs);
+window.eval(dataJs + "\n" + guidesJs + "\n" + appJs);
 
 const D = window.CN_V2;
 ok(D && D.WRONG_BANK.length === 36, `真卷错题本 36 题（实际 ${D && D.WRONG_BANK.length}）`);
@@ -64,32 +65,42 @@ D.TOPIC_PACKS.forEach(p => auditList(p.items, `TOPIC_${p.id}`, false));
 
 // 4. 首页与钱包检查
 ok(document.querySelector("#coinNum").textContent === "50", "正确读取共享钱包金币 50");
-ok(document.querySelector("#ticketNum").textContent === "2", "正确读取共享钱包转盘券 2");
 ok(document.querySelector("#sc-home").textContent.includes("四上期末精准提分"), "首页渲染正常");
 
-// 5. 字词 PK 完整打完 10 题（自动下一题 + 结算页集中显示解析）
+// 4.5 独立「基础讲义馆」模块检查（纯讲解，与学校资料分离）
+window.__cnV2.go("guides");
+ok(document.querySelector("#sc-guides").textContent.includes("考前 1 页纸速背口诀卡"), "讲义馆考前速背渲染正常");
+document.querySelector('[data-gt="4a"]').click();
+ok(document.querySelectorAll(".gCard").length === 12, "四上讲解共 12 讲");
+document.querySelector('[data-gid="g4a_01"]').click();
+ok(document.querySelector("#sc-guideDetail").textContent.includes("大白话讲解卡"), "讲义详情页渲染正常");
+document.querySelector("#btnMarkRead").click();
+ok(window.__cnV2.loadWallet().coins === 54, "读懂打卡奖励 +4 金币");
+
+// 5. 字词 PK 完整打完 10 题（双侧垂直得分柱 + 极速自动下一题 + 结算页集中显示解析）
 const origSetTimeout = window.setTimeout;
 let pendingAutoNext = null;
 window.setTimeout = (fn, ms) => {
-  if (ms === 550 || ms === 850) { pendingAutoNext = fn; return 999; }
+  if (ms === 380 || ms === 650) { pendingAutoNext = fn; return 999; }
   return origSetTimeout(fn, ms);
 };
 window.__cnV2.go("word");
-ok(document.querySelector("#sc-word").textContent.includes("PK 对战赛"), "字词赛入口渲染");
+ok(document.querySelector("#sc-word").textContent.includes("PK 对战"), "字词赛入口渲染");
 document.querySelector("#btnStartWord").click();
 for (let i = 0; i < 10; i++) {
+  ok(!!document.querySelector("#myBar") && !!document.querySelector("#rvBar"), `PK 第 ${i + 1} 题存在左右双侧垂直得分柱`);
   const btns = document.querySelectorAll("#optWrap .optBtn");
   ok(btns.length === 4, `PK 第 ${i + 1} 题有4个选项`);
   pendingAutoNext = null;
   btns[0].click();
   ok(document.querySelector("#btnNext").style.display === "none", `PK 第 ${i + 1} 题隐藏手动下一题按钮`);
-  ok(typeof pendingAutoNext === "function", `PK 第 ${i + 1} 题触发自动下一题定时器`);
+  ok(typeof pendingAutoNext === "function", `PK 第 ${i + 1} 题触发极速自动下一题定时器`);
   pendingAutoNext();
 }
 ok(document.querySelector("#sc-play").textContent.includes("最终比分"), "PK 结束结算页显示比分");
 ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "PK 结算页集中显示本轮解析");
 const walletAfterPk = window.__cnV2.loadWallet();
-ok(walletAfterPk.coins > 50, "PK 完成后共享钱包金币增加");
+ok(walletAfterPk.coins > 54, "PK 完成后共享钱包金币增加");
 
 // 6. 字词计时榜完整打完 10 题（同样自动下一题 + 结算页解析）
 window.__cnV2.go("word");
@@ -105,7 +116,7 @@ window.setTimeout = origSetTimeout;
 ok(document.querySelector("#sc-play").textContent.includes("冲刺完成"), "计时赛结算正常");
 ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "计时赛结算页集中显示本轮解析");
 window.__cnV2.go("word");
-ok(document.querySelector("#sc-word").textContent.includes("极速计时 Top 5"), "计时榜更新展示");
+ok(document.querySelector("#sc-word").textContent.includes("极速计时排行榜"), "计时榜更新展示");
 
 // 7. 错题本连续答对 2 次自动攻克
 window.__cnV2.go("wrong");
@@ -128,10 +139,10 @@ ok(stAfter && stAfter.mastered === true, "错题连续答对 2 次自动标记�
 window.__cnV2.go("topics");
 ok(document.querySelectorAll("[data-pack]").length === 3, "考点提分舱渲染 3 大专项");
 document.querySelector('[data-pack="reading"]').click();
-ok(document.querySelector("#sc-play").textContent.includes("第 1 / 8 题"), "阅读专项进入 8 题模式");
+ok(document.querySelector("#sc-play").textContent.includes("1/8"), "阅读专项进入 8 题模式");
 
 window.__cnV2.startQuick10();
-ok(document.querySelector("#sc-play").textContent.includes("第 1 / 10 题"), "10分钟专练进入 10 题模式");
+ok(document.querySelector("#sc-play").textContent.includes("1/10"), "10分钟专练进入 10 题模式");
 
 // 9. 学情分析页与旧存档保留校验
 window.__cnV2.go("stats");
