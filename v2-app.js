@@ -894,6 +894,7 @@
    * 7. 学情分析
    * ========================================================= */
   let parentUnlocked = false;
+  let statsTab = "live"; // live | exams | sync
 
   function buildExamSvg() {
     const exams = DATA.EXAM_HISTORY;
@@ -926,145 +927,165 @@
     const clearRate = wrongs.length ? Math.round(mastered / wrongs.length * 100) : 0;
     const accAll = V2.summary.total ? Math.round(V2.summary.right / V2.summary.total * 100) : null;
     const bestRank = V2.wordRanks[0];
+    const td = V2.todayLog && V2.todayLog.date === todayStr() ? V2.todayLog : { total: 0, right: 0 };
+    const tdAcc = td.total ? Math.round(td.right / td.total * 100) + "%" : "--";
+    const recs = (V2.recentSessions || []).slice(0, 8);
 
-    let weekSec = 0;
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      weekSec += Object.values(ROOT.timeLog[k] || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+    let bodyHtml = "";
+    if (statsTab === "live") {
+      bodyHtml = `
+        <div class="panel hero">
+          <div class="panelHead" style="margin-bottom:8px"><h3>📊 今日与累计概况</h3><span>实时统计</span></div>
+          <div class="kpiGrid col2">
+            <div class="kpi"><b>${td.total} 题</b><span>今日刷题 · 正确率 ${tdAcc}</span></div>
+            <div class="kpi"><b>${mastered}/${wrongs.length}</b><span>错题攻克 (${clearRate}%)</span></div>
+            <div class="kpi"><b>${V2.summary.total} 题</b><span>累计刷题${accAll !== null ? ` · ${accAll}%` : ""}</span></div>
+            <div class="kpi"><b>${bestRank ? bestRank.sec.toFixed(1) + "s" : "--"}</b><span>字词最快纪录</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panelHead"><h3>🎯 四大考点掌握度</h3><span>点右侧直接补弱</span></div>
+          ${dims.map(d => `
+            <div class="dimRow">
+              <div class="dimHead">
+                <span>${d.icon} ${d.name} · ${d.score}%</span>
+                <button class="btnMini ghost" style="height:24px;padding:0 9px;font-size:11px" data-rx="${d.id}">去补强</button>
+              </div>
+              <div class="barTrack"><div class="barFill ${d.score >= 82 ? "green" : ""}" style="width:${d.score}%"></div></div>
+              <div class="dimSub">剩 ${d.pending} 道错题 · 已练 ${d.practiced} 题${d.acc !== null ? ` · 正确率 ${d.acc}%` : ""}</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="panel">
+          <div class="panelHead"><h3>📋 最近练习记录</h3><span>最近 ${recs.length} 轮</span></div>
+          ${recs.length ? recs.map(r => `
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);margin-bottom:8px;font-size:12.5px">
+              <div style="display:flex;justify-content:space-between;font-weight:800;color:var(--ink)">
+                <span>${esc(r.title)}</span>
+                <span style="color:${r.acc >= 80 ? "var(--ok)" : "var(--err)"}">${r.right}/${r.total} (${r.acc}%)</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-3);margin-top:2px">${esc(r.date)} ${esc(r.time)} · 用时 ${r.sec}s</div>
+              ${r.wrongs && r.wrongs.length ? `<div style="color:var(--err);font-size:12px;margin-top:4px;line-height:1.45">错题：${r.wrongs.map(esc).join("；")}</div>` : ""}
+            </div>
+          `).join("") : `<div style="text-align:center;color:var(--ink-3);font-size:13px;padding:14px 0">完成一轮练习后，明细会自动记录在这里</div>`}
+        </div>
+      `;
+    } else if (statsTab === "exams") {
+      bodyHtml = `
+        <div class="panel">
+          <div class="panelHead"><h3>📈 校内 8 套真卷走势</h3><span>百分制对齐</span></div>
+          ${buildExamSvg()}
+          <p style="font-size:12px;color:var(--ink-2);line-height:1.55;margin-top:8px">
+            平时单元卷稳定在 81~88 分，期中（78/120）与第四单元（76分）波动较大，主要丢在选择题细节、字词偏旁、古诗错字与句式辨析。
+          </p>
+        </div>
+
+        <div class="panel">
+          <div class="panelHead"><h3>🩺 动态提分处方</h3><span>优先攻克最弱项</span></div>
+          ${sorted.slice(0, 2).map((w, idx) => `
+            <div class="rxBox">
+              <b>优先级 ${idx + 1}：${w.icon} ${w.name}（${w.score}%）</b>
+              <p>${w.desc}。还剩 ${w.pending} 道错题待清零。</p>
+              <button class="btnMini" style="margin-top:8px" data-rx="${w.id}">立刻去补强 →</button>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="panel hero">
+          <div class="panelHead" style="margin-bottom:6px"><h3>☁️ 跨设备云端同步</h3><span class="pill green">家庭码 ${esc(getSyncCode())}</span></div>
+          <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55;margin-bottom:12px">孩子每练完一轮会自动上传到云端；家长在自己设备上点下方按钮，可直接查看孩子最新做题情况。</p>
+          <button class="btnPrimary" id="btnCloudPull" style="height:44px;font-size:14.5px">🔄 拉取孩子最新做题记录</button>
+          <div id="cloudBox" style="margin-top:10px"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panelHead"><h3>🔐 家长备份与归档</h3><span>密码 223826</span></div>
+          ${parentUnlocked ? `
+            <p style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-bottom:10px">
+              原版全部模块已封存在本地 <code>_archive_v1/</code> 与远端标签 <code>archive-v1-20261230</code>，随时可按需恢复。
+            </p>
+            <div class="btnRow">
+              <button class="btnMini" id="btnExport">导出进度文件</button>
+              <button class="btnMini ghost" id="btnResetWrong">重置真卷错题</button>
+            </div>
+          ` : `
+            <input id="pinBox" class="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••••">
+            <button class="btnGhost" id="btnPinOk">解锁家长工具</button>
+          `}
+        </div>
+      `;
     }
-    const fmtMin = s => s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分`;
 
     $("#sc-stats").innerHTML = `
-      <div class="panel hero">
-        <div class="panelHead" style="margin-bottom:6px"><h3>☁️ 跨设备云端同步</h3><span class="pill green">家庭码 ${esc(getSyncCode())}</span></div>
-        <p style="font-size:12px;color:var(--ink-2);line-height:1.5;margin-bottom:10px">孩子每次完成练习会自动上传云端；家长在自己设备上点下方按钮，即可查看孩子最新做题情况。</p>
-        <button class="btnPrimary" id="btnCloudPull" style="height:42px;font-size:14px">🔄 拉取孩子最新做题记录</button>
-        <div id="cloudBox" style="margin-top:10px"></div>
+      <div class="seg col3">
+        <button class="${statsTab === "live" ? "on" : ""}" data-st="live">实时数据</button>
+        <button class="${statsTab === "exams" ? "on" : ""}" data-st="exams">校内8卷</button>
+        <button class="${statsTab === "sync" ? "on" : ""}" data-st="sync">云端与设置</button>
       </div>
-
-      <div class="statsSplit">
-        <div>
-          <div class="panel">
-            <div class="panelHead"><h3>📈 校内 8 套真卷走势</h3><span>百分制对齐</span></div>
-            ${buildExamSvg()}
-            <p style="font-size:12px;color:var(--ink-2);line-height:1.55;margin-top:8px">
-              平时单元卷稳定在 81~88 分，期中（78/120）与第四单元（76分）波动较大，主要丢在选择题细节、字词偏旁、古诗错字与句式辨析。
-            </p>
-          </div>
-
-          <div class="panel">
-            <div class="panelHead"><h3>📊 训练数据汇总</h3><span>近 7 天</span></div>
-            <div class="kpiGrid col2">
-              <div class="kpi"><b>${V2.summary.total} 题</b><span>累计刷题${accAll !== null ? ` · 正确率 ${accAll}%` : ""}</span></div>
-              <div class="kpi"><b>${clearRate}%</b><span>错题清零率 (${mastered}/${wrongs.length})</span></div>
-              <div class="kpi"><b>${bestRank ? bestRank.sec.toFixed(1) + "s" : "--"}</b><span>字词最快纪录</span></div>
-              <div class="kpi"><b>${fmtMin(weekSec)}</b><span>近 7 天有效时长</span></div>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <div class="panel">
-            <div class="panelHead"><h3>🎯 四大失分板块掌握度</h3><span>实时更新</span></div>
-            ${dims.map(d => `
-              <div class="dimRow">
-                <div class="dimHead"><span>${d.icon} ${d.name}</span><span>${d.score}%</span></div>
-                <div class="barTrack"><div class="barFill ${d.score >= 82 ? "green" : ""}" style="width:${d.score}%"></div></div>
-                <div class="dimSub">错题已清 ${d.mastered}/${d.wrongTotal} · 已练 ${d.practiced} 题${d.acc !== null ? ` · 正确率 ${d.acc}%` : ""}</div>
-              </div>
-            `).join("")}
-          </div>
-
-          <div class="panel">
-            <div class="panelHead"><h3>🩺 动态提分处方</h3><span>优先补弱</span></div>
-            ${sorted.slice(0, 2).map((w, idx) => `
-              <div class="rxBox">
-                <b>优先级 ${idx + 1}：${w.icon} ${w.name}（${w.score}%）</b>
-                <p>${w.desc}。还剩 ${w.pending} 道错题待清零。</p>
-                <button class="btnMini" style="margin-top:8px" data-rx="${w.id}">立刻去补强 →</button>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panelHead"><h3>🔐 家长备份与归档说明</h3><span>密码 223826</span></div>
-        ${parentUnlocked ? `
-          <p style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-bottom:10px">
-            原版全部模块已封存在本地 <code>_archive_v1/</code> 与远端标签 <code>archive-v1-20261230</code>，随时可按需恢复。
-          </p>
-          <div class="btnRow">
-            <button class="btnMini" id="btnExport">导出进度文件</button>
-            <button class="btnMini ghost" id="btnResetWrong">重置真卷错题</button>
-          </div>
-        ` : `
-          <input id="pinBox" class="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••••">
-          <button class="btnGhost" id="btnPinOk">解锁家长工具</button>
-        `}
-      </div>
+      ${bodyHtml}
     `;
 
-    $("#btnCloudPull").onclick = async () => {
-      const box = $("#cloudBox");
-      box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-2);text-align:center;padding:8px">正在同步云端记录…</div>`;
-      const row = await fetchCloudCn();
-      if (!row || !row.payload) {
-        box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-3);text-align:center;padding:8px">云端暂无记录（孩子完成任意一轮练习后会自动同步上来）</div>`;
-        return;
-      }
-      const p = row.payload;
-      const td = p.today || {};
-      const isToday = td.date === todayStr();
-      const upStr = row.updated_at ? new Date(row.updated_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-      const recs = (p.recentSessions || []).slice(0, 6);
-      box.innerHTML = `
-        <div class="kpiGrid" style="margin:6px 0 10px">
-          <div class="kpi"><b>${isToday ? `${td.total || 0}题` : "0题"}</b><span>今日刷题</span></div>
-          <div class="kpi"><b>${isToday && td.total ? Math.round((td.right || 0) / td.total * 100) + "%" : "--"}</b><span>今日正确率</span></div>
-          <div class="kpi"><b>${p.wrongMastered || 0}/${p.wrongTotal || 36}</b><span>错题攻克</span></div>
-        </div>
-        <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">最近更新：${esc(upStr)} · 累计 ${p.summary ? p.summary.total : 0} 题 · 已读讲义 ${p.readGuides || 0} 讲</div>
-        ${recs.length ? recs.map(r => `
-          <div style="padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:6px;font-size:12px">
-            <div style="display:flex;justify-content:space-between;font-weight:800;color:var(--ink)">
-              <span>${esc(r.title)}</span>
-              <span style="color:${r.acc >= 80 ? "var(--ok)" : "var(--err)"}">${r.right}/${r.total} (${r.acc}%)</span>
-            </div>
-            <div style="color:var(--ink-3);margin-top:2px">${esc(r.date)} ${esc(r.time)} · 用时 ${r.sec}s</div>
-            ${r.wrongs && r.wrongs.length ? `<div style="color:var(--err);margin-top:4px;line-height:1.45">错题：${r.wrongs.map(esc).join("；")}</div>` : ""}
-          </div>
-        `).join("") : ""}
-      `;
-    };
-
+    $("#sc-stats").querySelectorAll("[data-st]").forEach(b => b.onclick = () => { statsTab = b.dataset.st; renderStats(); });
     $("#sc-stats").querySelectorAll("[data-rx]").forEach(b => b.onclick = () => {
       const id = b.dataset.rx;
       if (id === "word") go("word");
       else { wrongCat = id; wrongTab = "pending"; go("wrong"); }
     });
-    if (parentUnlocked) {
-      $("#btnExport").onclick = () => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(ROOT, null, 2)], { type: "application/json" }));
-        a.download = `语文提分营进度-${todayStr()}.json`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        showToast("进度文件已导出");
-      };
-      $("#btnResetWrong").onclick = () => {
-        DATA.WRONG_BANK.forEach(item => { V2.wrongState[item.id] = { streak: 0, mastered: false, fromExam: true }; });
-        saveRoot();
-        showToast("已重置 36 道真卷错题");
-        renderStats();
-      };
-    } else {
-      $("#btnPinOk").onclick = () => {
-        if ($("#pinBox").value === PARENT_PIN) { parentUnlocked = true; renderStats(); }
-        else showToast("密码不对");
+
+    const pullBtn = $("#btnCloudPull");
+    if (pullBtn) {
+      pullBtn.onclick = async () => {
+        const box = $("#cloudBox");
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-2);text-align:center;padding:8px">正在同步云端记录…</div>`;
+        const row = await fetchCloudCn();
+        if (!row || !row.payload) {
+          box.innerHTML = `<div style="font-size:12.5px;color:var(--ink-3);text-align:center;padding:8px">云端暂无记录（孩子完成任意一轮练习后会自动同步）</div>`;
+          return;
+        }
+        const p = row.payload, ctd = p.today || {}, isToday = ctd.date === todayStr();
+        const upStr = row.updated_at ? new Date(row.updated_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+        const crecs = (p.recentSessions || []).slice(0, 6);
+        box.innerHTML = `
+          <div class="kpiGrid" style="margin:6px 0 10px">
+            <div class="kpi"><b>${isToday ? `${ctd.total || 0}题` : "0题"}</b><span>今日刷题</span></div>
+            <div class="kpi"><b>${isToday && ctd.total ? Math.round((ctd.right || 0) / ctd.total * 100) + "%" : "--"}</b><span>今日正确率</span></div>
+            <div class="kpi"><b>${p.wrongMastered || 0}/${p.wrongTotal || 36}</b><span>错题攻克</span></div>
+          </div>
+          <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">更新于 ${esc(upStr)} · 累计 ${p.summary ? p.summary.total : 0} 题</div>
+          ${crecs.map(r => `
+            <div style="padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:6px;font-size:12px">
+              <div style="display:flex;justify-content:space-between;font-weight:800;color:var(--ink)"><span>${esc(r.title)}</span><span style="color:${r.acc >= 80 ? "var(--ok)" : "var(--err)"}">${r.right}/${r.total} (${r.acc}%)</span></div>
+              <div style="color:var(--ink-3);margin-top:2px">${esc(r.date)} ${esc(r.time)} · 用时 ${r.sec}s</div>
+              ${r.wrongs && r.wrongs.length ? `<div style="color:var(--err);margin-top:4px;line-height:1.45">错题：${r.wrongs.map(esc).join("；")}</div>` : ""}
+            </div>
+          `).join("")}
+        `;
       };
     }
+
+    const expBtn = $("#btnExport"), rstBtn = $("#btnResetWrong"), pinBtn = $("#btnPinOk");
+    if (expBtn) expBtn.onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(ROOT, null, 2)], { type: "application/json" }));
+      a.download = `语文提分营进度-${todayStr()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast("进度文件已导出");
+    };
+    if (rstBtn) rstBtn.onclick = () => {
+      DATA.WRONG_BANK.forEach(item => { V2.wrongState[item.id] = { streak: 0, mastered: false, fromExam: true }; });
+      saveRoot();
+      showToast("已重置 36 道真卷错题");
+      renderStats();
+    };
+    if (pinBtn) pinBtn.onclick = () => {
+      if ($("#pinBox").value === PARENT_PIN) { parentUnlocked = true; renderStats(); }
+      else showToast("密码不对");
+    };
   }
 
   document.querySelectorAll("#tabbar .tab").forEach(b => b.onclick = () => go(b.dataset.tab));

@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=59') && html.includes('v2-guides.js?v=59') && html.includes('v2-app.js?v=59'), "index.html 引入带 ?v=59 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v59') && swJs.includes('./v2-data.js?v=59') && swJs.includes('./v2-guides.js?v=59') && swJs.includes('./v2-app.js?v=59'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=60') && html.includes('v2-guides.js?v=60') && html.includes('v2-app.js?v=60'), "index.html 引入带 ?v=60 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v60') && swJs.includes('./v2-data.js?v=60') && swJs.includes('./v2-guides.js?v=60') && swJs.includes('./v2-app.js?v=60'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -144,10 +144,12 @@ ok(document.querySelector("#sc-play").textContent.includes("1/8"), "阅读专项
 window.__cnV2.startQuick10();
 ok(document.querySelector("#sc-play").textContent.includes("1/10"), "10分钟专练进入 10 题模式");
 
-// 9. 学情分析页与旧存档保留校验
+// 9. 学情分析页（3分段Tab）与旧存档保留校验
 window.__cnV2.go("stats");
-ok(document.querySelector("#sc-stats svg polyline") !== null, "学情分析渲染 8 套真卷 SVG 走势图");
-ok(document.querySelector("#sc-stats").textContent.includes("动态提分处方"), "学情分析渲染提分处方");
+ok(document.querySelector("#sc-stats").textContent.includes("今日与累计概况"), "学情实时数据 Tab 渲染正常");
+document.querySelector('[data-st="exams"]').click();
+ok(document.querySelector("#sc-stats svg polyline") !== null, "校内8卷 Tab 渲染 8 套真卷 SVG 走势图");
+ok(document.querySelector("#sc-stats").textContent.includes("动态提分处方"), "校内8卷 Tab 渲染提分处方");
 const savedRoot = JSON.parse(window.localStorage.getItem("treasureWriting_v1"));
 ok(savedRoot.essays && savedRoot.essays.old1 && savedRoot.essays.old1.done === true, "旧版作文存档完整保留不被覆盖");
 ok(savedRoot.v2 && savedRoot.v2.summary.total >= 22, "新版答题统计已持久化");
