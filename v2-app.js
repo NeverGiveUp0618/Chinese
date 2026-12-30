@@ -173,7 +173,7 @@
     });
   }
 
-  const TAB_SCREENS = new Set(["home", "word", "wrong", "guides", "stats"]);
+  const TAB_SCREENS = new Set(["home", "word", "wrong", "stats"]);
   let prevScreen = "home";
   let playState = null;
 
@@ -210,60 +210,39 @@
   }
 
   /* =========================================================
-   * 1. 首页（极简规整：Hero主卡 + 2x2等高模块 + 4维掌握度）
+   * 1. 首页（四年级孩子一眼看懂：3 步直接开练，整屏不滚动、零干扰）
    * ========================================================= */
   function renderHome() {
     const wrongs = getAllWrongItems();
     const pending = wrongs.filter(x => !x.mastered).length;
-    const mastered = wrongs.filter(x => x.mastered).length;
-    const dims = computeDimensions().sort((a, b) => a.score - b.score);
-    const weakest = dims[0];
-    const bestRank = V2.wordRanks[0];
 
     $("#sc-home").innerHTML = `
-      <div class="panel hero">
+      <div class="panel hero" style="padding:20px 16px">
         <div class="panelHead" style="margin-bottom:6px">
-          <h3 style="font-size:17px">四上期末精准提分</h3>
-          <span class="pill red">待清 ${pending} 题</span>
+          <h3 style="font-size:18px">今天练什么？点下面直接开始</h3>
+          <span class="pill red">剩 ${pending} 错题</span>
         </div>
-        <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5">
-          紧扣东辰二小冲刺卷与 8 套真卷，当前优先补强：<b>${weakest.name}</b>
-        </p>
-        <div class="kpiGrid">
-          <div class="kpi"><b>${mastered}/${wrongs.length}</b><span>错题攻克</span></div>
-          <div class="kpi"><b>${V2.summary.total}</b><span>累计刷题</span></div>
-          <div class="kpi"><b>${bestRank ? bestRank.sec.toFixed(1) + "s" : "--"}</b><span>字词最快</span></div>
-        </div>
-        <button class="btnPrimary" id="btnQuick10">⚡ 10 分钟高效提分专练</button>
+        <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px">四上期末精准提分 · 每天 10 分钟</p>
+        <button class="btnPrimary" id="btnQuick10" style="height:54px;font-size:16.5px">⚡ 一键开始 · 10 分钟提分练</button>
       </div>
 
       <div class="tileGrid">
         <div class="tile" id="tileWord">
-          <div class="tileTop"><span class="tIco">⚡</span><span class="pill">110 词</span></div>
-          <div><div class="tName">字词极速赛</div><div class="tSub">PK 对战 · 极速计时</div></div>
+          <div class="tileTop"><span class="tIco">⚔️</span><span class="pill">10 题</span></div>
+          <div><div class="tName">字词极速 PK</div><div class="tSub">拼音词语快速对战</div></div>
         </div>
         <div class="tile" id="tileWrong">
           <div class="tileTop"><span class="tIco">📕</span><span class="pill ${pending ? "red" : "green"}">${pending ? `剩 ${pending} 题` : "已清零"}</span></div>
-          <div><div class="tName">真卷错题本</div><div class="tSub">8 套真卷 · 连对清零</div></div>
+          <div><div class="tName">消灭试卷错题</div><div class="tSub">连对 2 次就清零</div></div>
         </div>
         <div class="tile" id="tileTopics">
-          <div class="tileTop"><span class="tIco">🎯</span><span class="pill">校内必考</span></div>
-          <div><div class="tName">校内考点舱</div><div class="tSub">古诗 · 句式 · 阅读</div></div>
+          <div class="tileTop"><span class="tIco">🎯</span><span class="pill">3 专项</span></div>
+          <div><div class="tName">校内必考专项</div><div class="tSub">古诗 · 句式 · 阅读</div></div>
         </div>
         <div class="tile" id="tileGuides">
-          <div class="tileTop"><span class="tIco">📘</span><span class="pill green">20 讲</span></div>
-          <div><div class="tName">基础讲义馆</div><div class="tSub">纯讲解 · 考前速背</div></div>
+          <div class="tileTop"><span class="tIco">📘</span><span class="pill green">纯讲解</span></div>
+          <div><div class="tName">基础讲义速背</div><div class="tSub">口诀卡与重难点</div></div>
         </div>
-      </div>
-
-      <div class="panel">
-        <div class="panelHead"><h3>四大考点掌握度</h3><span>随练习实时更新</span></div>
-        ${dims.map(d => `
-          <div class="dimRow">
-            <div class="dimHead"><span>${d.icon} ${d.name}</span><span>${d.score}%</span></div>
-            <div class="barTrack"><div class="barFill ${d.score >= 82 ? "green" : ""}" style="width:${d.score}%"></div></div>
-          </div>
-        `).join("")}
       </div>
     `;
 
