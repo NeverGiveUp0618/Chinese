@@ -70,9 +70,10 @@ body {
 }
 
 /* ---- 主滚动区 ---- */
-#screens { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 24px; }
+#screens { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 20px; display: flex; flex-direction: column; }
 .screen { display: none; animation: fadeIn .18s ease; }
 .screen.on { display: block; }
+#sc-play.on { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* ---- 底栏（5格清爽等宽） ---- */
@@ -232,24 +233,30 @@ body {
 .hudMid .tStep { font-size: 11px; font-weight: 700; color: var(--ink-3); }
 
 .promptCard {
-  background: var(--surface); border-radius: var(--radius-lg); padding: 22px 16px;
+  background: var(--surface); border-radius: var(--radius-lg); padding: 24px 16px;
   box-shadow: var(--shadow-md); margin-bottom: 14px; text-align: center;
 }
-.promptTag { font-size: 12px; font-weight: 700; color: var(--ink-3); margin-bottom: 8px; }
-.promptMain { font-size: 26px; font-weight: 900; color: var(--ink); line-height: 1.4; letter-spacing: .5px; }
+.pkArena:not(.solo) .promptCard, .pkArena.fill .promptCard {
+  flex: 1 1 auto; min-height: 170px; margin-bottom: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.promptTag { font-size: 12.5px; font-weight: 700; color: var(--ink-3); margin-bottom: 10px; }
+.promptMain { font-size: 30px; font-weight: 900; color: var(--ink); line-height: 1.4; letter-spacing: .6px; }
 .promptMain.long { font-size: 16px; font-weight: 700; text-align: left; letter-spacing: 0; line-height: 1.65; }
 .promptMain .hl { color: #c04e20; background: #ffe4c4; padding: 0 5px; border-radius: 6px; }
 
-.optGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.optGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .optGrid.col1 { grid-template-columns: 1fr; }
 .optBtn {
   position: relative; overflow: visible;
-  min-height: 58px; padding: 12px 14px; border-radius: 14px;
-  border: 2px solid rgba(186,154,102,0.32); background: var(--surface);
-  font-size: 16px; font-weight: 800; color: var(--ink);
+  min-height: 60px; padding: 12px 14px; border-radius: 16px;
+  border: 2px solid rgba(186,154,102,0.34); border-bottom-width: 4px;
+  background: var(--surface);
+  font-size: 17px; font-weight: 800; color: var(--ink);
   display: flex; align-items: center; justify-content: center; gap: 10px;
   cursor: pointer; transition: .12s; box-shadow: var(--shadow-sm);
 }
+.optGrid:not(.col1) .optBtn { min-height: 98px; font-size: 19px; }
 .popScore {
   position: absolute; top: -10px; right: 10px; pointer-events: none; z-index: 9;
   font-size: 15px; font-weight: 900; color: #fff; background: #2f9e44;
@@ -279,15 +286,16 @@ body {
 .fbBox b { display: block; margin-bottom: 2px; }
 .btnRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-/* ---- PK 左右双侧垂直得分柱 ---- */
-.pkArena { display: grid; grid-template-columns: 32px 1fr 32px; gap: 10px; align-items: stretch; }
-.pkArena.solo { display: block; }
-.meterCol { display: flex; flex-direction: column; align-items: center; padding: 2px 0; }
-.meterNum { font-size: 12px; font-weight: 900; color: #b97524; margin-bottom: 5px; line-height: 1; }
+/* ---- PK 左右双侧垂直得分柱（整屏撑满，下半区饱满好点） ---- */
+.pkArena { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 32px 1fr 32px; gap: 10px; align-items: stretch; padding-bottom: 4px; }
+.pkArena.solo { display: flex; flex-direction: column; }
+.pkCenterCol { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; }
+.meterCol { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 2px 0; }
+.meterNum { font-size: 12.5px; font-weight: 900; color: #b97524; margin-bottom: 6px; line-height: 1; }
 .meterCol.rival .meterNum { color: #6a7c96; }
 .meterTrack {
-  flex: 1; width: 14px; min-height: 240px; border-radius: 7px;
-  background: rgba(168, 134, 78, 0.16); position: relative; overflow: hidden;
+  flex: 1; width: 15px; min-height: 200px; border-radius: 8px;
+  background: rgba(168, 134, 78, 0.18); position: relative; overflow: hidden;
   box-shadow: inset 0 1px 4px rgba(100, 74, 34, 0.14);
 }
 .meterFill {
@@ -367,8 +375,8 @@ body {
 </div>
 <div id="toast" class="toast"></div>
 
-<script src="v2-data.js?v=55"></script>
-<script src="v2-guides.js?v=55"></script>
-<script src="v2-app.js?v=55"></script>
+<script src="v2-data.js?v=56"></script>
+<script src="v2-guides.js?v=56"></script>
+<script src="v2-app.js?v=56"></script>
 </body>
 </html>

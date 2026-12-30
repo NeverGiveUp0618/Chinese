@@ -526,7 +526,7 @@
         </div>
       `}
 
-      <div class="pkArena ${ps.mode === "pk" ? "" : "solo"}">
+      <div class="pkArena ${ps.mode === "pk" ? "" : (isShortWord ? "solo fill" : "solo")}">
         ${ps.mode === "pk" ? `
           <div class="meterCol me">
             <div class="meterNum" id="myScore">${ps.myScore}</div>
