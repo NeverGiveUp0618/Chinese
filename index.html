@@ -44,7 +44,8 @@ body {
 }
 
 #app { height: 100%; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; }
-@media (min-width: 521px) { #app { max-width: 700px; } }
+@media (min-width: 521px) { #app { max-width: 720px; } }
+@media (min-width: 768px) { #app { max-width: 1120px; padding: 0 20px; } }
 
 /* ---- 顶栏（严格三段对称） ---- */
 .topbar {
@@ -258,15 +259,17 @@ body {
 }
 .optGrid:not(.col1) .optBtn { min-height: 98px; font-size: 19px; }
 .popScore {
-  position: absolute; top: -10px; right: 10px; pointer-events: none; z-index: 9;
-  font-size: 15px; font-weight: 900; color: #fff; background: #2f9e44;
-  padding: 2px 8px; border-radius: 12px; box-shadow: 0 4px 10px rgba(47,158,68,.35);
-  animation: scorePop .42s cubic-bezier(.18,.89,.32,1.28) forwards;
+  position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 30;
+  font-size: 30px; font-weight: 900; letter-spacing: .5px;
+  color: #27a844;
+  text-shadow: 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 6px 14px rgba(39,168,68,.35);
+  animation: scoreRise .66s cubic-bezier(.16, .84, .32, 1) forwards;
 }
-@keyframes scorePop {
-  0% { opacity: 0; transform: translateY(8px) scale(.75); }
-  35% { opacity: 1; transform: translateY(-6px) scale(1.08); }
-  100% { opacity: 0; transform: translateY(-18px) scale(.95); }
+@keyframes scoreRise {
+  0%   { opacity: 0; transform: translate(-50%, -10%) scale(.7); }
+  22%  { opacity: 1; transform: translate(-50%, -55%) scale(1.16); }
+  65%  { opacity: 1; transform: translate(-50%, -115%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -165%) scale(.94); }
 }
 .optGrid.col1 .optBtn { justify-content: flex-start; text-align: left; font-size: 14.5px; font-weight: 700; line-height: 1.5; }
 .optIdx {
@@ -339,6 +342,44 @@ body {
 .pinInput { width: 100%; height: 42px; border-radius: 11px; border: 1.5px solid #e2cca4; background: #fffdf8; font-size: 16px; text-align: center; letter-spacing: 5px; margin: 8px 0; }
 .toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); background: rgba(61,48,29,.92); color: #fffaf0; padding: 8px 16px; border-radius: 18px; font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99; }
 .toast.show { opacity: 1; }
+
+/* ---- 平板横屏专属布局（>=768px 自动双栏平铺，手机竖屏 <768px 保持原单列） ---- */
+.homeSplit, .wordSplit, .statsSplit, .cardGrid2 { display: block; }
+@media (min-width: 768px) {
+  .topbar { height: 52px; padding-left: 4px; padding-right: 4px; }
+  #screens { padding: 6px 4px 18px; }
+  #tabbar { max-width: 520px; width: 100%; margin: 0 auto 10px; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow-sm); padding: 5px 8px; }
+
+  /* 首页左右双栏一屏平铺 */
+  .homeSplit { display: grid; grid-template-columns: 0.92fr 1.28fr; gap: 18px; align-items: stretch; }
+  .homeSplit .panel.hero { margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 26px 22px; }
+  .homeSplit .tileGrid { margin-bottom: 0; gap: 14px; }
+  .homeSplit .tile { min-height: 152px; padding: 18px; }
+  .homeSplit .tileTop .tIco { font-size: 30px; }
+  .homeSplit .tile .tName { font-size: 17px; }
+
+  /* 字词赛左右双栏（左配置、右排行榜） */
+  .wordSplit { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: stretch; }
+  .wordSplit .panel { margin-bottom: 0; }
+
+  /* 错题本 / 讲义列表自动 2 列网格 */
+  .cardGrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .cardGrid2 .wCard, .cardGrid2 .gCard, .cardGrid2 .qCard { margin-bottom: 0; }
+
+  /* 学情分析左右双栏专业看板 */
+  .statsSplit { display: grid; grid-template-columns: 1.12fr 1fr; gap: 18px; align-items: start; }
+
+  /* PK 舞台加宽能量柱与大号题目/按钮 */
+  .pkArena { grid-template-columns: 52px 1fr 52px; gap: 18px; }
+  .meterNum { font-size: 16px; margin-bottom: 8px; }
+  .meterTrack { width: 20px; border-radius: 10px; }
+  .meterFill { border-radius: 10px; }
+  .meterTag { font-size: 13px; margin-top: 8px; }
+  .promptMain { font-size: 42px; }
+  .optGrid { gap: 16px; }
+  .optGrid:not(.col1) .optBtn { min-height: 118px; font-size: 22px; border-radius: 20px; }
+  .popScore { font-size: 36px; }
+}
 </style>
 </head>
 <body>
@@ -374,8 +415,8 @@ body {
 </div>
 <div id="toast" class="toast"></div>
 
-<script src="v2-data.js?v=57"></script>
-<script src="v2-guides.js?v=57"></script>
-<script src="v2-app.js?v=57"></script>
+<script src="v2-data.js?v=58"></script>
+<script src="v2-guides.js?v=58"></script>
+<script src="v2-app.js?v=58"></script>
 </body>
 </html>

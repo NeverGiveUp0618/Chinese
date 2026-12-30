@@ -217,31 +217,35 @@
     const pending = wrongs.filter(x => !x.mastered).length;
 
     $("#sc-home").innerHTML = `
-      <div class="panel hero" style="padding:20px 16px">
-        <div class="panelHead" style="margin-bottom:6px">
-          <h3 style="font-size:18px">今天练什么？点下面直接开始</h3>
-          <span class="pill red">剩 ${pending} 错题</span>
+      <div class="homeSplit">
+        <div class="panel hero" style="padding:20px 16px">
+          <div>
+            <div class="panelHead" style="margin-bottom:6px">
+              <h3 style="font-size:18px">今天练什么？点下面直接开始</h3>
+              <span class="pill red">剩 ${pending} 错题</span>
+            </div>
+            <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px">四上期末精准提分 · 每天 10 分钟</p>
+          </div>
+          <button class="btnPrimary" id="btnQuick10" style="height:54px;font-size:16.5px">⚡ 一键开始 · 10 分钟提分练</button>
         </div>
-        <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px">四上期末精准提分 · 每天 10 分钟</p>
-        <button class="btnPrimary" id="btnQuick10" style="height:54px;font-size:16.5px">⚡ 一键开始 · 10 分钟提分练</button>
-      </div>
 
-      <div class="tileGrid">
-        <div class="tile" id="tileWord">
-          <div class="tileTop"><span class="tIco">⚔️</span><span class="pill">10 题</span></div>
-          <div><div class="tName">字词极速 PK</div><div class="tSub">拼音词语快速对战</div></div>
-        </div>
-        <div class="tile" id="tileWrong">
-          <div class="tileTop"><span class="tIco">📕</span><span class="pill ${pending ? "red" : "green"}">${pending ? `剩 ${pending} 题` : "已清零"}</span></div>
-          <div><div class="tName">消灭试卷错题</div><div class="tSub">连对 2 次就清零</div></div>
-        </div>
-        <div class="tile" id="tileTopics">
-          <div class="tileTop"><span class="tIco">🎯</span><span class="pill">3 专项</span></div>
-          <div><div class="tName">校内必考专项</div><div class="tSub">古诗 · 句式 · 阅读</div></div>
-        </div>
-        <div class="tile" id="tileGuides">
-          <div class="tileTop"><span class="tIco">📘</span><span class="pill green">纯讲解</span></div>
-          <div><div class="tName">基础讲义速背</div><div class="tSub">口诀卡与重难点</div></div>
+        <div class="tileGrid">
+          <div class="tile" id="tileWord">
+            <div class="tileTop"><span class="tIco">⚔️</span><span class="pill">10 题</span></div>
+            <div><div class="tName">字词极速 PK</div><div class="tSub">拼音词语快速对战</div></div>
+          </div>
+          <div class="tile" id="tileWrong">
+            <div class="tileTop"><span class="tIco">📕</span><span class="pill ${pending ? "red" : "green"}">${pending ? `剩 ${pending} 题` : "已清零"}</span></div>
+            <div><div class="tName">消灭试卷错题</div><div class="tSub">连对 2 次就清零</div></div>
+          </div>
+          <div class="tile" id="tileTopics">
+            <div class="tileTop"><span class="tIco">🎯</span><span class="pill">3 专项</span></div>
+            <div><div class="tName">校内必考专项</div><div class="tSub">古诗 · 句式 · 阅读</div></div>
+          </div>
+          <div class="tile" id="tileGuides">
+            <div class="tileTop"><span class="tIco">📘</span><span class="pill green">纯讲解</span></div>
+            <div><div class="tName">基础讲义速背</div><div class="tSub">口诀卡与重难点</div></div>
+          </div>
         </div>
       </div>
     `;
@@ -263,51 +267,53 @@
   function renderWordHub() {
     const ranks = V2.wordRanks.slice(0, 5);
     $("#sc-word").innerHTML = `
-      <div class="panel">
-        <div class="seg">
-          <button class="${wordMode === "pk" ? "on" : ""}" data-wm="pk">⚔️ PK 对战</button>
-          <button class="${wordMode === "time" ? "on" : ""}" data-wm="time">⏱️ 极速计时</button>
-        </div>
-
-        <div class="seg col3">
-          <button class="${wordKind === "mix" ? "on" : ""}" data-wk="mix">混合出题</button>
-          <button class="${wordKind === "p2w" ? "on" : ""}" data-wk="p2w">看音选词</button>
-          <button class="${wordKind === "w2p" ? "on" : ""}" data-wk="w2p">看词选音</button>
-        </div>
-
-        ${wordMode === "pk" ? `
-          <div class="panelHead" style="margin-bottom:8px"><h3>选择对手</h3><span>胜场 ${V2.pkStats.win}/${V2.pkStats.total}</span></div>
-          <div class="rivalGrid">
-            ${DATA.PK_RIVALS.map(r => `
-              <div class="rvCard ${rivalId === r.id ? "on" : ""}" data-rv="${r.id}">
-                <div class="rvIco">${r.avatar}</div>
-                <b>${r.name}</b>
-                <small>奖 🪙+${r.reward}</small>
-              </div>
-            `).join("")}
+      <div class="wordSplit">
+        <div class="panel">
+          <div class="seg">
+            <button class="${wordMode === "pk" ? "on" : ""}" data-wm="pk">⚔️ PK 对战</button>
+            <button class="${wordMode === "time" ? "on" : ""}" data-wm="time">⏱️ 极速计时</button>
           </div>
-          <button class="btnPrimary" id="btnStartWord">⚔️ 开始 10 题字词 PK</button>
-        ` : `
-          <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55;margin-bottom:14px">
-            10 道校内高频字词冲刺，点完立刻显示对错并自动下一题，结算页集中复盘解析！
-          </p>
-          <button class="btnPrimary" id="btnStartWord">⏱️ 开始 10 题极速计时</button>
-        `}
-      </div>
 
-      <div class="panel">
-        <div class="panelHead"><h3>🏆 极速计时排行榜</h3><span>Top 5</span></div>
-        ${ranks.length ? ranks.map((r, i) => `
-          <div class="rankRow">
-            <span class="rankNo ${i === 0 ? "top1" : ""}">${i + 1}</span>
-            <div>
-              <div class="rankAcc">${r.kindLabel}</div>
-              <div class="rankMeta">${r.date}</div>
+          <div class="seg col3">
+            <button class="${wordKind === "mix" ? "on" : ""}" data-wk="mix">混合出题</button>
+            <button class="${wordKind === "p2w" ? "on" : ""}" data-wk="p2w">看音选词</button>
+            <button class="${wordKind === "w2p" ? "on" : ""}" data-wk="w2p">看词选音</button>
+          </div>
+
+          ${wordMode === "pk" ? `
+            <div class="panelHead" style="margin-bottom:8px"><h3>选择对手</h3><span>胜场 ${V2.pkStats.win}/${V2.pkStats.total}</span></div>
+            <div class="rivalGrid">
+              ${DATA.PK_RIVALS.map(r => `
+                <div class="rvCard ${rivalId === r.id ? "on" : ""}" data-rv="${r.id}">
+                  <div class="rvIco">${r.avatar}</div>
+                  <b>${r.name}</b>
+                  <small>奖 🪙+${r.reward}</small>
+                </div>
+              `).join("")}
             </div>
-            <div class="rankPct">${r.right}/${r.total} 对</div>
-            <div class="rankTime">${r.sec.toFixed(1)}s</div>
-          </div>
-        `).join("") : `<div style="text-align:center;color:var(--ink-3);font-size:13px;padding:12px 0">完成一轮「极速计时」即可上榜</div>`}
+            <button class="btnPrimary" id="btnStartWord">⚔️ 开始 10 题字词 PK</button>
+          ` : `
+            <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55;margin-bottom:14px">
+              10 道校内高频字词冲刺，答对直接跳分并自动下一题，结算页集中复盘解析！
+            </p>
+            <button class="btnPrimary" id="btnStartWord">⏱️ 开始 10 题极速计时</button>
+          `}
+        </div>
+
+        <div class="panel">
+          <div class="panelHead"><h3>🏆 极速计时排行榜</h3><span>Top 5</span></div>
+          ${ranks.length ? ranks.map((r, i) => `
+            <div class="rankRow">
+              <span class="rankNo ${i === 0 ? "top1" : ""}">${i + 1}</span>
+              <div>
+                <div class="rankAcc">${r.kindLabel}</div>
+                <div class="rankMeta">${r.date}</div>
+              </div>
+              <div class="rankPct">${r.right}/${r.total} 对</div>
+              <div class="rankTime">${r.sec.toFixed(1)}s</div>
+            </div>
+          `).join("") : `<div style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 0">完成一轮「极速计时」即可上榜</div>`}
+        </div>
       </div>
     `;
 
@@ -371,7 +377,7 @@
         ${Object.keys(CAT_SHORT).map(id => `<button class="${wrongCat === id ? "on" : ""}" data-wc="${id}">${CAT_SHORT[id]}</button>`).join("")}
       </div>
 
-      ${shown.length ? shown.map(item => `
+      ${shown.length ? `<div class="cardGrid2">${shown.map(item => `
         <div class="wCard ${item.mastered ? "done" : ""}">
           <div class="wTop">
             <div class="wTags">
@@ -387,7 +393,7 @@
             <button class="btnMini ${item.mastered ? "ghost" : ""}" data-redo="${item.id}">${item.mastered ? "再练" : "重做"}</button>
           </div>
         </div>
-      `).join("") : `<div class="panel" style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 12px">${wrongTab === "pending" ? "当前分类已全部攻克 🎉" : "连续答对 2 次的错题会出现在这里"}</div>`}
+      `).join("")}</div>` : `<div class="panel" style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 12px">${wrongTab === "pending" ? "当前分类已全部攻克 🎉" : "连续答对 2 次的错题会出现在这里"}</div>`}
     `;
 
     $("#sc-wrong").querySelectorAll("[data-wt]").forEach(b => b.onclick = () => { wrongTab = b.dataset.wt; renderWrongBook(); });
@@ -600,7 +606,7 @@
     const fb = $("#fbBox");
     const nextBtn = $("#btnNext");
 
-    // 字词对战（PK / 计时赛）：答对直接在选项上跳一下加分，极速自动下一题，最后结算页集中展示解析
+    // 字词对战（PK / 计时赛）：答对直接在选项正中大号上升渐隐，完整走完动画再自动下一题
     if (ps.mode === "pk" || ps.mode === "time") {
       if (ok && gained > 0) {
         const rightBtn = $("#optWrap").querySelector(`[data-i="${choice}"]`);
@@ -617,7 +623,7 @@
         if (!playState || playState.idx !== ps.idx) return;
         ps.idx++;
         renderPlayQuestion();
-      }, ok ? 380 : 650);
+      }, ok ? 680 : 760);
       return;
     }
 
@@ -734,17 +740,19 @@
           <div class="panelHead" style="margin-bottom:4px"><h3>⭐ 考前 1 页纸速背口诀卡</h3><span>早读 3 分钟</span></div>
           <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5">独立整理的基础方法与口诀（不含习题），吃透概念后再去刷学校真卷提分更快。</p>
         </div>
-        ${G.QUICK_SHEET.map(item => `
-          <div class="qCard">
-            <div><span class="qNo">${item.no}</span><b style="font-size:14.5px;color:var(--ink)">${esc(item.title)}</b></div>
-            <div class="qChant">${esc(item.chant)}</div>
-            <div class="qEx">例：${esc(item.ex)}</div>
-          </div>
-        `).join("")}
+        <div class="cardGrid2">
+          ${G.QUICK_SHEET.map(item => `
+            <div class="qCard">
+              <div><span class="qNo">${item.no}</span><b style="font-size:14.5px;color:var(--ink)">${esc(item.title)}</b></div>
+              <div class="qChant">${esc(item.chant)}</div>
+              <div class="qEx">例：${esc(item.ex)}</div>
+            </div>
+          `).join("")}
+        </div>
       `;
     } else {
       const list = guideTab === "4a" ? G.GUIDES_4A : G.GUIDES_4B;
-      bodyHtml = list.map((g, idx) => {
+      bodyHtml = `<div class="cardGrid2">` + list.map((g, idx) => {
         const isRead = !!V2.readGuides[g.id];
         return `
           <div class="gCard ${isRead ? "read" : ""}" data-gid="${g.id}">
@@ -756,7 +764,7 @@
             <div class="gGoal" style="margin-top:4px">${esc(g.goal)}</div>
           </div>
         `;
-      }).join("");
+      }).join("") + `</div>`;
     }
 
     $("#sc-guides").innerHTML = `
@@ -860,44 +868,50 @@
     const fmtMin = s => s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分`;
 
     $("#sc-stats").innerHTML = `
-      <div class="panel">
-        <div class="panelHead"><h3>📈 校内 8 套真卷走势</h3><span>百分制对齐</span></div>
-        ${buildExamSvg()}
-        <p style="font-size:12px;color:var(--ink-2);line-height:1.55;margin-top:8px">
-          平时单元卷稳定在 81~88 分，期中（78/120）与第四单元（76分）波动较大，主要丢在选择题细节、字词偏旁、古诗错字与句式辨析。
-        </p>
-      </div>
-
-      <div class="panel">
-        <div class="panelHead"><h3>🎯 四大失分板块掌握度</h3><span>实时更新</span></div>
-        ${dims.map(d => `
-          <div class="dimRow">
-            <div class="dimHead"><span>${d.icon} ${d.name}</span><span>${d.score}%</span></div>
-            <div class="barTrack"><div class="barFill ${d.score >= 82 ? "green" : ""}" style="width:${d.score}%"></div></div>
-            <div class="dimSub">错题已清 ${d.mastered}/${d.wrongTotal} · 已练 ${d.practiced} 题${d.acc !== null ? ` · 正确率 ${d.acc}%` : ""}</div>
+      <div class="statsSplit">
+        <div>
+          <div class="panel">
+            <div class="panelHead"><h3>📈 校内 8 套真卷走势</h3><span>百分制对齐</span></div>
+            ${buildExamSvg()}
+            <p style="font-size:12px;color:var(--ink-2);line-height:1.55;margin-top:8px">
+              平时单元卷稳定在 81~88 分，期中（78/120）与第四单元（76分）波动较大，主要丢在选择题细节、字词偏旁、古诗错字与句式辨析。
+            </p>
           </div>
-        `).join("")}
-      </div>
 
-      <div class="panel">
-        <div class="panelHead"><h3>📊 训练数据汇总</h3><span>近 7 天</span></div>
-        <div class="kpiGrid col2">
-          <div class="kpi"><b>${V2.summary.total} 题</b><span>累计刷题${accAll !== null ? ` · 正确率 ${accAll}%` : ""}</span></div>
-          <div class="kpi"><b>${clearRate}%</b><span>错题清零率 (${mastered}/${wrongs.length})</span></div>
-          <div class="kpi"><b>${bestRank ? bestRank.sec.toFixed(1) + "s" : "--"}</b><span>字词最快纪录</span></div>
-          <div class="kpi"><b>${fmtMin(weekSec)}</b><span>近 7 天有效时长</span></div>
+          <div class="panel">
+            <div class="panelHead"><h3>📊 训练数据汇总</h3><span>近 7 天</span></div>
+            <div class="kpiGrid col2">
+              <div class="kpi"><b>${V2.summary.total} 题</b><span>累计刷题${accAll !== null ? ` · 正确率 ${accAll}%` : ""}</span></div>
+              <div class="kpi"><b>${clearRate}%</b><span>错题清零率 (${mastered}/${wrongs.length})</span></div>
+              <div class="kpi"><b>${bestRank ? bestRank.sec.toFixed(1) + "s" : "--"}</b><span>字词最快纪录</span></div>
+              <div class="kpi"><b>${fmtMin(weekSec)}</b><span>近 7 天有效时长</span></div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="panel">
-        <div class="panelHead"><h3>🩺 动态提分处方</h3><span>优先补弱</span></div>
-        ${sorted.slice(0, 2).map((w, idx) => `
-          <div class="rxBox">
-            <b>优先级 ${idx + 1}：${w.icon} ${w.name}（${w.score}%）</b>
-            <p>${w.desc}。还剩 ${w.pending} 道错题待清零。</p>
-            <button class="btnMini" style="margin-top:8px" data-rx="${w.id}">立刻去补强 →</button>
+        <div>
+          <div class="panel">
+            <div class="panelHead"><h3>🎯 四大失分板块掌握度</h3><span>实时更新</span></div>
+            ${dims.map(d => `
+              <div class="dimRow">
+                <div class="dimHead"><span>${d.icon} ${d.name}</span><span>${d.score}%</span></div>
+                <div class="barTrack"><div class="barFill ${d.score >= 82 ? "green" : ""}" style="width:${d.score}%"></div></div>
+                <div class="dimSub">错题已清 ${d.mastered}/${d.wrongTotal} · 已练 ${d.practiced} 题${d.acc !== null ? ` · 正确率 ${d.acc}%` : ""}</div>
+              </div>
+            `).join("")}
           </div>
-        `).join("")}
+
+          <div class="panel">
+            <div class="panelHead"><h3>🩺 动态提分处方</h3><span>优先补弱</span></div>
+            ${sorted.slice(0, 2).map((w, idx) => `
+              <div class="rxBox">
+                <b>优先级 ${idx + 1}：${w.icon} ${w.name}（${w.score}%）</b>
+                <p>${w.desc}。还剩 ${w.pending} 道错题待清零。</p>
+                <button class="btnMini" style="margin-top:8px" data-rx="${w.id}">立刻去补强 →</button>
+              </div>
+            `).join("")}
+          </div>
+        </div>
       </div>
 
       <div class="panel">
