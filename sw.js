@@ -1,10 +1,10 @@
-const CACHE = "chinese-boost-v64";
+const CACHE = "chinese-boost-v65";
 const CORE = [
   "./",
   "./index.html",
-  "./v2-data.js?v=64",
-  "./v2-guides.js?v=64",
-  "./v2-app.js?v=64",
+  "./v2-data.js?v=65",
+  "./v2-guides.js?v=65",
+  "./v2-app.js?v=65",
   "./manifest.json"
 ];
 

@@ -41,8 +41,9 @@
     if (!v.topicStats) v.topicStats = {};
     if (!v.wordRanks) v.wordRanks = [];
     if (!v.pkStats) v.pkStats = { win: 0, total: 0, bestScore: 0 };
-    if (!v.summary) v.summary = { total: 0, right: 0, rounds: 0 };
+    if (!v.summary) v.summary = { total: 0, right: 0, rounds: 0, mocks: 0 };
     if (!v.readGuides) v.readGuides = {};
+    if (typeof v.lastRankIdx !== "number") v.lastRankIdx = 0;
     if (!v.recentSessions) v.recentSessions = [];
     if (!v.todayLog || v.todayLog.date !== todayStr()) v.todayLog = { date: todayStr(), total: 0, right: 0, rounds: 0 };
     DATA.WRONG_BANK.forEach(item => {
@@ -131,6 +132,42 @@
   }
 
   let toastTimer = null;
+  /* ---- 🏅 段位计算与升段彩带庆祝 ---- */
+  function getRankInfo() {
+    const mastered = getAllWrongItems().filter(x => x.mastered).length;
+    const pts = (V2.pkStats.win || 0) * 2 + mastered + (V2.summary.mocks || 0) * 2;
+    const ranks = DATA.RANKS || [{ min: 0, name: "青铜学徒", icon: "🌱" }];
+    let idx = 0;
+    for (let i = 0; i < ranks.length; i++) {
+      if (pts >= ranks[i].min) idx = i;
+    }
+    const next = ranks[idx + 1] || null;
+    return { idx, pts, cur: ranks[idx], next, need: next ? Math.max(0, next.min - pts) : 0 };
+  }
+
+  function fireConfetti() {
+    const wrap = $("#confetti");
+    if (!wrap) return;
+    const colors = ["#d9a441", "#e86c6c", "#5eb85d", "#6d9be8", "#d677c0"];
+    wrap.innerHTML = Array.from({ length: 28 }, (_, i) => {
+      const left = Math.round(Math.random() * 96);
+      const delay = (Math.random() * 0.45).toFixed(2);
+      const c = colors[i % colors.length];
+      return `<i class="confPiece" style="left:${left}%;background:${c};animation-delay:${delay}s"></i>`;
+    }).join("");
+    setTimeout(() => { if (wrap) wrap.innerHTML = ""; }, 2200);
+  }
+
+  function checkRankUp() {
+    const r = getRankInfo();
+    if (r.idx > (V2.lastRankIdx || 0)) {
+      V2.lastRankIdx = r.idx;
+      saveRoot();
+      fireConfetti();
+      showToast(`🎉 晋升新段位：${r.cur.icon} ${r.cur.name}！`);
+    }
+  }
+
   function showToast(msg) {
     const el = $("#toast");
     el.textContent = msg;
@@ -405,15 +442,17 @@
     const wrongs = getAllWrongItems();
     const stillCnt = wrongs.filter(x => x.status === "still").length;
     const pending = wrongs.filter(x => !x.mastered).length;
+    const rank = getRankInfo();
 
     $("#sc-home").innerHTML = `
       <div class="homeSplit">
         <div class="panel hero" style="padding:20px 16px">
           <div>
-            <div class="panelHead" style="margin-bottom:6px">
-              <h3 style="font-size:18px">👋 今天先点这里开始练</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <span class="rankChip">${rank.cur.icon} ${rank.cur.name}${rank.next ? ` · 差 ${rank.need} 分升段` : " · 满级"}</span>
               <span class="pill ${stillCnt ? "red" : "amber"}">${stillCnt ? `依旧错 ${stillCnt} 题` : `待清 ${pending} 题`}</span>
             </div>
+            <h3 style="font-size:18px;margin-bottom:6px">👋 今天先点这里开始练</h3>
             <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px;line-height:1.55">
               不用自己挑题！点下面按钮自动出 10 道题（优先练错题 + 拼音字词 + 期末考点）。
             </p>
@@ -494,14 +533,15 @@
             <button class="${wordMode === "time" ? "on" : ""}" data-wm="time">⏱️ 极速冲榜</button>
           </div>
 
-          <div class="seg col3" style="margin-bottom:10px">
-            <button class="${wordKind === "mix" ? "on" : ""}" data-wk="mix">混合出题</button>
+          <div class="seg col4" style="margin-bottom:10px">
+            <button class="${wordKind === "mix" ? "on" : ""}" data-wk="mix">混合</button>
             <button class="${wordKind === "p2w" ? "on" : ""}" data-wk="p2w">看音选词</button>
             <button class="${wordKind === "w2p" ? "on" : ""}" data-wk="w2p">看词选音</button>
+            <button class="${wordKind === "spell" ? "on" : ""}" data-wk="spell">✍️拼字</button>
           </div>
 
           <p style="font-size:12.5px;color:var(--ink-2);line-height:1.55">
-            ${wordMode === "pk" ? `已匹配对战 ${V2.pkStats.total} 场（胜 ${V2.pkStats.win} 场），自动匹配同年级在线同学！` : "10 道校内高频字词极速冲刺，成绩自动排入同年级总榜！"}
+            ${wordKind === "spell" ? "6 个形近字块点选拼词（不弹键盘防联想剧透），专治考试看会写错偏旁！" : (wordMode === "pk" ? `已匹配对战 ${V2.pkStats.total} 场（胜 ${V2.pkStats.win} 场），自动匹配同年级在线同学！` : "10 道校内高频字词极速冲刺，成绩自动排入同年级总榜！")}
           </p>
         </div>
 
@@ -532,6 +572,16 @@
   }
 
   function startWordSession() {
+    if (wordKind === "spell") {
+      const deck = shuffle(DATA.SPELL_BANK || []).slice(0, 8).map(item => ({
+        id: item.id, cat: "word", kind: "spell", unit: item.unit,
+        q: item.py, ansWord: item.ans, tiles: shuffle(item.tiles),
+        promptTag: `✍️ 拆字拼词防错 · ${item.unit}`,
+        tip: `${item.ans}（${item.py}）：${item.note}`
+      }));
+      startPlay({ mode: "spell", title: "✍️ 易错词拆字拼写", deck });
+      return;
+    }
     const deck = buildWordDeck(wordKind, 10);
     const kindLabel = wordKind === "mix" ? "混合出题" : wordKind === "p2w" ? "看音选词" : "看词选音";
     if (wordMode === "pk") {
@@ -580,7 +630,7 @@
       <div class="panel hero">
         <div class="panelHead" style="margin-bottom:4px">
           <h3>错题状态一眼分明（共 ${all.length} 题）</h3>
-          <span class="pill green">已消灭 ${pct}%</span>
+          <button class="btnMini ghost" id="btnPrintWrong" type="button">🖨️ 导出错题纸</button>
         </div>
         <div class="wrongSumBar">
           <button class="wStatBtn red ${wrongTab === "still" ? "on" : ""}" data-wt="still"><b>${groups.still.length}</b><span>🔴 依旧错了</span></button>
@@ -635,16 +685,74 @@
       const found = all.find(x => x.id === b.dataset.redo);
       if (found) startPlay({ mode: "wrong", title: "单题重做", deck: [prepareQuestion(found)] });
     });
+    $("#btnPrintWrong").onclick = () => openPrintSheet(groups.still.length ? groups.still : all.filter(x => !x.mastered), groups.still.length ? "🔴 顽固错题（依旧错了）速扫纸" : "📕 待攻克试卷错题速扫纸");
+  }
+
+  function openPrintSheet(items, title) {
+    const list = (items || []).slice(0, 20);
+    $("#printSheet").innerHTML = `
+      <div class="printHead">
+        <div>
+          <h3 style="font-size:16px;font-weight:800">${esc(title)}</h3>
+          <div style="font-size:11.5px;color:#666;margin-top:2px">日期：${todayStr()} · 共 ${list.length} 题（考前早读 3 分钟扫一遍）</div>
+        </div>
+        <div class="noPrint" style="display:flex;gap:8px">
+          <button class="btnMini" id="doPrintBtn">🖨️ 打印</button>
+          <button class="btnMini ghost" id="closePrintBtn">关闭</button>
+        </div>
+      </div>
+      ${list.length ? list.map((it, idx) => `
+        <div class="printItem">
+          <div><b>${idx + 1}. 【${esc(it.exam)}】</b>${esc(it.q)}</div>
+          <div style="color:#2b7a36;font-weight:700;margin-top:2px">✓ 正确答案：${esc(it.opts ? it.opts[it.ans] : "")}</div>
+          <div style="color:#666;font-size:12px">💡 口诀：${esc(it.tip || "")}</div>
+        </div>
+      `).join("") : `<div style="text-align:center;padding:24px;color:#888">太棒了，目前没有未消灭的顽固错题！</div>`}
+    `;
+    $("#printMask").classList.add("on");
+    $("#closePrintBtn").onclick = () => $("#printMask").classList.remove("on");
+    $("#doPrintBtn").onclick = () => { try { window.print(); } catch (_) {} };
   }
 
   /* =========================================================
    * 4. 考点提分舱（3大专项）
    * ========================================================= */
+  function startAntiTrapMock() {
+    // 15 题综合防坑卷：优先抽取反向审题（不正确/有误/不能/没有）+ 错题 + 三大专项混考
+    const allTopics = DATA.TOPIC_PACKS.reduce((a, p) => a.concat(p.items.map(x => ({ ...x, cat: p.cat, exam: p.title }))), []);
+    const allPool = DATA.WRONG_BANK.concat(allTopics);
+    const reverseTrap = allPool.filter(x => /不正确|有误|不能|没有|不恰当|不相符|错误|不适合/.test(x.q));
+    const normalPool = allPool.filter(x => !/不正确|有误|不能|没有|不恰当|不相符|错误|不适合/.test(x.q));
+    const picked = [];
+    const seen = new Set();
+    const pushUnique = arr => {
+      for (const item of shuffle(arr)) {
+        if (picked.length >= 15) break;
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        picked.push(prepareQuestion(item));
+      }
+    };
+    pushUnique(reverseTrap.slice(0, 20));
+    if (picked.length > 6) picked.length = 6; // 保留 6 道高危反向审题
+    pushUnique(normalPool);
+    startPlay({ mode: "mock", title: "📝 15 题综合防坑模拟卷", deck: shuffle(picked) });
+  }
+
   function renderTopics() {
     $("#sc-topics").innerHTML = `
       <div class="panel hero">
-        <div class="panelHead" style="margin-bottom:4px"><h3>东辰二小四上必考提分舱</h3><span>每轮 8 题</span></div>
-        <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5">浓缩第 5/7/8/9 周冲刺卷与第六单元测评考点，答错自动进错题本。</p>
+        <div class="panelHead" style="margin-bottom:6px"><h3>📝 15 分钟综合防坑模拟卷</h3><span class="pill red">专治大考滑坡</span></div>
+        <p style="font-size:12.5px;color:var(--ink-2);line-height:1.5;margin-bottom:12px">混编 6 道反向审题（选不正确/不是比喻）+ 9 道字词古诗阅读真题，交卷直接给百分制估分！</p>
+        <button class="btnPrimary" id="btnStartMock">🚀 开始综合防坑模拟卷（15 题）</button>
+      </div>
+      <div class="packRow" id="goSpellDirect">
+        <div class="pIco">✍️</div>
+        <div class="pBody">
+          <b>易错词拆字拼写防错（32 词）</b>
+          <small>6 个形近字块点选组词，专治看拼音写词语偏旁写错</small>
+        </div>
+        <span class="pill">去练 →</span>
       </div>
       ${DATA.TOPIC_PACKS.map(p => {
         const st = V2.topicStats[p.cat] || { doneIds: {}, right: 0, total: 0 };
@@ -664,6 +772,8 @@
       }).join("")}
     `;
 
+    $("#btnStartMock").onclick = startAntiTrapMock;
+    $("#goSpellDirect").onclick = () => { wordKind = "spell"; startWordSession(); };
     $("#sc-topics").querySelectorAll("[data-pack]").forEach(el => el.onclick = () => {
       const pack = DATA.TOPIC_PACKS.find(p => p.id === el.dataset.pack);
       if (!pack) return;
@@ -764,10 +874,71 @@
     if (ps.rivalTimer) { clearTimeout(ps.rivalTimer); ps.rivalTimer = null; }
 
     const isShortWord = q.kind === "p2w" || q.kind === "w2p";
+    const isSpell = q.kind === "spell";
     const pct = Math.round((ps.idx / ps.deck.length) * 100);
     const promptHtml = q.kind === "w2p"
       ? esc(q.q).replace(/【([^】]+)】/g, '<span class="hl">$1</span>')
       : esc(q.q);
+
+    if (isSpell) {
+      ps.pickedIdx = [];
+      $("#sc-play").innerHTML = `
+        <div class="progTrack"><div class="progFill" style="width:${pct}%"></div></div>
+        <div class="hudBar">
+          <div class="hudPlayer"><b>拼字进度</b><strong>${ps.idx + 1}/${ps.deck.length}</strong></div>
+          <div class="hudMid"><div class="tClock">✍️ 拆字防错</div><div class="tStep">点下方字块拼词</div></div>
+          <div class="hudPlayer right"><b>已答对</b><strong>${ps.right}</strong></div>
+        </div>
+        <div class="promptCard">
+          <div class="promptTag">${esc(q.promptTag)}</div>
+          <div class="promptMain">${esc(q.q)}</div>
+        </div>
+        <div class="spellSlots" id="spellSlots">
+          ${Array.from({ length: q.ansWord.length }, (_, i) => `<button class="spellSlot" data-slot="${i}"></button>`).join("")}
+        </div>
+        <div class="spellGrid" id="spellGrid">
+          ${q.tiles.map((ch, i) => `<button class="spellTile" data-ti="${i}">${esc(ch)}</button>`).join("")}
+        </div>
+        <div class="fbBox" id="fbBox"></div>
+        <button class="btnPrimary" id="btnNext" style="display:none;margin-top:12px">${ps.idx + 1 < ps.deck.length ? "下一词 →" : "查看本轮战绩 →"}</button>
+      `;
+      const paintSlots = () => {
+        $("#spellSlots").querySelectorAll(".spellSlot").forEach((s, i) => {
+          const ti = ps.pickedIdx[i];
+          s.textContent = ti != null ? q.tiles[ti] : "";
+          s.classList.toggle("filled", ti != null);
+        });
+        $("#spellGrid").querySelectorAll(".spellTile").forEach((b, i) => b.classList.toggle("used", ps.pickedIdx.includes(i)));
+      };
+      $("#spellSlots").querySelectorAll(".spellSlot").forEach(s => s.onclick = () => {
+        if (ps.locked) return;
+        const pos = Number(s.dataset.slot);
+        if (ps.pickedIdx[pos] != null) { ps.pickedIdx.splice(pos, 1); paintSlots(); }
+      });
+      $("#spellGrid").querySelectorAll(".spellTile").forEach(b => b.onclick = () => {
+        if (ps.locked) return;
+        const ti = Number(b.dataset.ti);
+        if (ps.pickedIdx.includes(ti) || ps.pickedIdx.length >= q.ansWord.length) return;
+        ps.pickedIdx.push(ti);
+        paintSlots();
+        if (ps.pickedIdx.length === q.ansWord.length) {
+          ps.locked = true;
+          const built = ps.pickedIdx.map(i => q.tiles[i]).join("");
+          const ok = built === q.ansWord;
+          ps.records.push({ q: { ...q, opts: [q.ansWord, built], ans: 0 }, choice: ok ? 0 : 1, ok });
+          recordCatStat("word", ok, q.id);
+          if (ok) { ps.right++; ps.streak++; ps.maxStreak = Math.max(ps.maxStreak, ps.streak); }
+          else { ps.streak = 0; }
+          $("#spellSlots").querySelectorAll(".spellSlot").forEach(s => s.classList.add(ok ? "ok" : "no"));
+          const fb = $("#fbBox");
+          fb.className = `fbBox show ${ok ? "ok" : "no"}`;
+          fb.innerHTML = `<b>${ok ? "✓ 拼对啦！" : `✕ 正确写法：${esc(q.ansWord)}`}</b>${esc(q.tip || "")}`;
+          $("#btnNext").style.display = "flex";
+        }
+      });
+      $("#btnNext").onclick = () => { ps.idx++; renderPlayQuestion(); };
+      return;
+    }
 
     const myPct = Math.min(100, Math.round((ps.myScore / 160) * 100));
     const rvPct = Math.min(100, Math.round((ps.rivalScore / 160) * 100));
@@ -951,12 +1122,15 @@
     V2.recentSessions = V2.recentSessions.slice(0, 15);
 
     ROOT.daily.date = todayStr();
-    if (ps.mode === "pk" || ps.mode === "time") ROOT.daily.hanzi = (ROOT.daily.hanzi || 0) + 1;
-    else if (ps.mode === "quick") ROOT.daily.mock = (ROOT.daily.mock || 0) + 1;
+    if (ps.mode === "pk" || ps.mode === "time" || ps.mode === "spell") ROOT.daily.hanzi = (ROOT.daily.hanzi || 0) + 1;
+    else if (ps.mode === "quick" || ps.mode === "mock") {
+      ROOT.daily.mock = (ROOT.daily.mock || 0) + 1;
+      if (ps.mode === "mock") V2.summary.mocks = (V2.summary.mocks || 0) + 1;
+    }
     else ROOT.daily.quests = (ROOT.daily.quests || 0) + 1;
 
     let coins = Math.max(4, ps.right * 2), tickets = 0;
-    let headline = acc >= 80 ? "表现很棒" : "继续加油";
+    let headline = ps.mode === "mock" ? `模拟估分：${acc} 分` : (acc >= 80 ? "表现很棒" : "继续加油");
 
     if (ps.mode === "pk") {
       V2.pkStats.total++;
@@ -980,6 +1154,7 @@
 
     saveRoot();
     addReward(coins, tickets);
+    checkRankUp();
     pushCloudSync();
 
     const reviewHtml = (ps.records && ps.records.length) ? (() => {
@@ -1335,6 +1510,7 @@
 
   document.querySelectorAll("#tabbar .tab").forEach(b => b.onclick = () => go(b.dataset.tab));
   $("#backBtn").onclick = () => go(prevScreen || "home");
+  $("#printMask").onclick = e => { if (e.target.id === "printMask") $("#printMask").classList.remove("on"); };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flushTime();
     else { screenEnterAt = Date.now(); paintWallet(); }
@@ -1352,7 +1528,7 @@
     });
   }
 
-  window.__cnV2 = { go, startQuick10, startWordSession, computeDimensions, getAllWrongItems, loadWallet, ROOT };
+  window.__cnV2 = { go, startQuick10, startWordSession, startAntiTrapMock, getRankInfo, computeDimensions, getAllWrongItems, loadWallet, ROOT };
   paintWallet();
   renderHome();
 })();

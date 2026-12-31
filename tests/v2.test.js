@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=64') && html.includes('v2-guides.js?v=64') && html.includes('v2-app.js?v=64'), "index.html 引入带 ?v=64 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v64') && swJs.includes('./v2-data.js?v=64') && swJs.includes('./v2-guides.js?v=64') && swJs.includes('./v2-app.js?v=64'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=65') && html.includes('v2-guides.js?v=65') && html.includes('v2-app.js?v=65'), "index.html 引入带 ?v=65 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v65') && swJs.includes('./v2-data.js?v=65') && swJs.includes('./v2-guides.js?v=65') && swJs.includes('./v2-app.js?v=65'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -156,9 +156,34 @@ for (let round = 0; round < 2; round++) {
 }
 ok(stNow && stNow.mastered === true && stNow.status === "mastered", "错题连续答对 2 次自动标记「✅ 彻底消灭」");
 
-// 8. 考点提分舱与 10 分钟专练
+// 8. 考点提分舱、15题综合防坑卷、32词拆字拼写、错题打印纸与段位系统
 window.__cnV2.go("topics");
 ok(document.querySelectorAll("[data-pack]").length === 3, "考点提分舱渲染 3 大专项");
+document.querySelector("#btnStartMock").click();
+ok(document.querySelector("#sc-play").textContent.includes("1/15"), "15题综合防坑模拟卷正常启动");
+
+// 32词拆字拼写防错（6字块点选与撤回）
+ok(D.SPELL_BANK && D.SPELL_BANK.length === 32, "拼字防错题库 32 词完整");
+window.__cnV2.go("word");
+document.querySelector('[data-wk="spell"]').click();
+document.querySelector("#btnStartWord").click();
+ok(document.querySelectorAll("#spellGrid .spellTile").length === 6, "拆字拼词展示 6 个字块");
+document.querySelectorAll("#spellGrid .spellTile")[0].click();
+ok(document.querySelectorAll("#spellSlots .spellSlot")[0].textContent.length === 1, "点击字块填入第 1 格");
+document.querySelectorAll("#spellSlots .spellSlot")[0].click();
+ok(document.querySelectorAll("#spellSlots .spellSlot")[0].textContent === "", "点击已填格可撤回");
+
+// 顽固错题纸弹窗
+window.__cnV2.go("wrong");
+document.querySelector("#btnPrintWrong").click();
+ok(document.querySelector("#printMask").classList.contains("on"), "一键导出顽固错题纸弹窗打开");
+document.querySelector("#closePrintBtn").click();
+
+// 段位系统
+const rk = window.__cnV2.getRankInfo();
+ok(rk && rk.cur && rk.cur.name, `段位系统正常（当前 ${rk && rk.cur && rk.cur.name}）`);
+
+window.__cnV2.go("topics");
 document.querySelector('[data-pack="reading"]').click();
 ok(document.querySelector("#sc-play").textContent.includes("1/8"), "阅读专项进入 8 题模式");
 

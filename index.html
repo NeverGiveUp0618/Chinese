@@ -124,6 +124,65 @@ body {
 .wStatBtn.red.on { border-color: var(--err); background: var(--err-bg); }
 .wStatBtn.green.on { border-color: var(--ok); background: var(--ok-bg); }
 
+/* ---- ✍️ 6字块拆字组词交互 ---- */
+.spellSlots { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; }
+.spellSlot {
+  width: 62px; height: 62px; border-radius: 15px; border: 2px dashed #d6b982;
+  background: #fffdf8; font-size: 28px; font-weight: 900; color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.spellSlot.filled { border-style: solid; border-color: #d9a441; background: #fff7e2; }
+.spellSlot.ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.spellSlot.no { border-color: var(--err); background: var(--err-bg); color: var(--err); }
+.spellGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.spellTile {
+  height: 62px; border-radius: 14px; border: 2px solid rgba(186,154,102,0.36); border-bottom-width: 4px;
+  background: var(--surface); font-size: 24px; font-weight: 800; color: var(--ink);
+  cursor: pointer; transition: .12s; box-shadow: var(--shadow-sm);
+}
+.spellTile:active { transform: scale(.96); }
+.spellTile.used { opacity: .28; pointer-events: none; }
+
+/* ---- 🏅 段位徽章与升段彩带 ---- */
+.rankChip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px;
+  background: linear-gradient(135deg, #fff5dc, #f7e3b2); border: 1px solid #e2c07a;
+  font-size: 11.5px; font-weight: 800; color: #8a5614;
+}
+.confettiOverlay {
+  position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden;
+}
+.confPiece {
+  position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px;
+  animation: confFall 1.8s ease-in forwards;
+}
+@keyframes confFall {
+  0%   { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(92vh) rotate(540deg); }
+}
+
+/* ---- 🖨️ 顽固错题纸弹窗 ---- */
+.printMask {
+  position: fixed; inset: 0; background: rgba(48, 36, 18, 0.52);
+  display: none; align-items: center; justify-content: center; padding: 14px; z-index: 150;
+}
+.printMask.on { display: flex; }
+.printSheet {
+  width: 100%; max-width: 680px; max-height: 86vh; overflow-y: auto;
+  background: #fff; color: #222; border-radius: 18px; padding: 20px 18px;
+  box-shadow: 0 14px 36px rgba(30, 20, 10, 0.28);
+}
+.printHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 12px; }
+.printItem { padding: 10px 0; border-bottom: 1px dashed #ddd; font-size: 13px; line-height: 1.6; }
+.printItem:last-child { border-bottom: none; }
+@media print {
+  body * { visibility: hidden !important; }
+  #printMask, #printMask * { visibility: visible !important; }
+  #printMask { position: static !important; background: none !important; padding: 0 !important; display: block !important; }
+  .printSheet { max-height: none !important; box-shadow: none !important; padding: 0 !important; }
+  .noPrint { display: none !important; }
+}
+
 /* ---- 统一按钮 ---- */
 .btnPrimary {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -484,9 +543,11 @@ body {
   </nav>
 </div>
 <div id="toast" class="toast"></div>
+<div id="printMask" class="printMask"><div id="printSheet" class="printSheet"></div></div>
+<div id="confetti" class="confettiOverlay"></div>
 
-<script src="v2-data.js?v=64"></script>
-<script src="v2-guides.js?v=64"></script>
-<script src="v2-app.js?v=64"></script>
+<script src="v2-data.js?v=65"></script>
+<script src="v2-guides.js?v=65"></script>
+<script src="v2-app.js?v=65"></script>
 </body>
 </html>
