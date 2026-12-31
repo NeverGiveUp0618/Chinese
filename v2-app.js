@@ -78,6 +78,7 @@
 
   function pushCloudSync() {
     if (typeof fetch !== "function") return;
+    if (localStorage.getItem("familyDeviceRole_v1") === "parent") return;
     try {
       const code = getSyncCode();
       fetch(`${CLOUD_URL}?on_conflict=family_code,subject`, {
