@@ -1395,10 +1395,10 @@
     } else if (statsTab === "exams") {
       bodyHtml = `
         <div class="panel">
-          <div class="panelHead"><h3>📈 校内 8 套真卷走势</h3><span>百分制对齐</span></div>
+          <div class="panelHead"><h3>📈 校内 9 套真卷走势</h3><span>百分制对齐</span></div>
           ${buildExamSvg()}
           <p style="font-size:12px;color:var(--ink-2);line-height:1.55;margin-top:8px">
-            平时单元卷稳定在 81~88 分，期中（78/120）与第四单元（76分）波动较大，主要丢在选择题细节、字词偏旁、古诗错字与句式辨析。
+            平时单元卷稳定在 81~88 分，但综合大考（期中 78/120、期末监测 79 分）容易失分，集中在字音字形细节、审题反向词（不正确）、古诗默写错字与课文原句精准理解。
           </p>
         </div>
 
@@ -1443,7 +1443,7 @@
     $("#sc-stats").innerHTML = `
       <div class="seg col3">
         <button class="${statsTab === "live" ? "on" : ""}" data-st="live">实时数据</button>
-        <button class="${statsTab === "exams" ? "on" : ""}" data-st="exams">校内8卷</button>
+        <button class="${statsTab === "exams" ? "on" : ""}" data-st="exams">校内9卷</button>
         <button class="${statsTab === "sync" ? "on" : ""}" data-st="sync">云端与设置</button>
       </div>
       ${bodyHtml}

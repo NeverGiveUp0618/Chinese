@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=65') && html.includes('v2-guides.js?v=65') && html.includes('v2-app.js?v=65'), "index.html 引入带 ?v=65 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v65') && swJs.includes('./v2-data.js?v=65') && swJs.includes('./v2-guides.js?v=65') && swJs.includes('./v2-app.js?v=65'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=66') && html.includes('v2-guides.js?v=66') && html.includes('v2-app.js?v=66'), "index.html 引入带 ?v=66 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v66') && swJs.includes('./v2-data.js?v=66') && swJs.includes('./v2-guides.js?v=66') && swJs.includes('./v2-app.js?v=66'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -36,7 +36,7 @@ window.localStorage.setItem("sharedWallet_v1", JSON.stringify({ coins: 50, ticke
 window.eval(dataJs + "\n" + guidesJs + "\n" + appJs);
 
 const D = window.CN_V2;
-ok(D && D.WRONG_BANK.length === 36, `真卷错题本 36 题（实际 ${D && D.WRONG_BANK.length}）`);
+ok(D && D.WRONG_BANK.length === 46, `真卷错题本 46 题（实际 ${D && D.WRONG_BANK.length}）`);
 ok(D.WORD_PK_P2W.length === 60, `看拼音点词语 60 题（实际 ${D.WORD_PK_P2W.length}）`);
 ok(D.WORD_PK_W2P.length === 50, `看词语选拼音 50 题（实际 ${D.WORD_PK_W2P.length}）`);
 ok(D.TOPIC_PACKS.length === 3, "考点提分舱 3 大专项");
