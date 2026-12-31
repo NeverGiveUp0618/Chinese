@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=60') && html.includes('v2-guides.js?v=60') && html.includes('v2-app.js?v=60'), "index.html 引入带 ?v=60 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v60') && swJs.includes('./v2-data.js?v=60') && swJs.includes('./v2-guides.js?v=60') && swJs.includes('./v2-app.js?v=60'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=61') && html.includes('v2-guides.js?v=61') && html.includes('v2-app.js?v=61'), "index.html 引入带 ?v=61 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v61') && swJs.includes('./v2-data.js?v=61') && swJs.includes('./v2-guides.js?v=61') && swJs.includes('./v2-app.js?v=61'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -121,7 +121,8 @@ window.setTimeout = origSetTimeout;
 ok(document.querySelector("#sc-play").textContent.includes("冲刺完成"), "计时赛结算正常");
 ok(document.querySelector("#sc-play").textContent.includes("本轮字词复盘与解析"), "计时赛结算页集中显示本轮解析");
 window.__cnV2.go("word");
-ok(document.querySelector("#sc-word").textContent.includes("29 人在榜"), "排行榜含 28 位同学+自己共 29 人");
+ok(document.querySelector("#sc-word").textContent.includes("29人在榜"), "排行榜含 28 位同学+自己共 29 人");
+ok(document.querySelector("#sc-word").textContent.includes("人在线"), "排行榜展示当日在线人数与每日更新");
 ok(document.querySelector("#sc-word").textContent.includes("我的排名：第"), "排行榜高亮显示我的排名位置");
 
 // 7. 错题本连续答对 2 次自动攻克

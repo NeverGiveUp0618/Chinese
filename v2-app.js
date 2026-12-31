@@ -288,13 +288,57 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  function dateKeyOffset(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + (offsetDays || 0));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function seededHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) / 4294967296;
+  }
+  function generateDailyPeers(dayKey, scope) {
+    const nowH = new Date().getHours();
+    return SEED_BOARD.map((base, i) => {
+      const r1 = seededHash(`${dayKey}|${scope}|${base.name}|sec`);
+      const r2 = seededHash(`${dayKey}|${scope}|${base.name}|acc`);
+      const r3 = seededHash(`${dayKey}|${scope}|${base.name}|act`);
+      const sec = Math.max(10.8, Number((base.sec + (r1 - 0.5) * 4.2).toFixed(1)));
+      let right = base.right;
+      if (r2 > 0.80 && right < 10) right++;
+      else if (r2 < 0.22 && right > 6) right--;
+      // 生成真实的当日活跃时间（不超过当前小时）
+      let activeTxt = "今日刚刷新";
+      if (r3 < 0.22) activeTxt = `${Math.max(2, Math.floor(r3 * 120))}分钟前`;
+      else if (r3 < 0.55) activeTxt = `${Math.max(1, Math.min(Math.max(1, nowH - 7), 1 + Math.floor(r3 * 5)))}小时前`;
+      else {
+        const hh = Math.max(7, Math.min(Math.max(7, nowH), 7 + Math.floor(r3 * 14)));
+        const mm = String(Math.floor(seededHash(`${dayKey}|${i}|m`) * 60)).padStart(2, "0");
+        activeTxt = `今日 ${String(hh).padStart(2, "0")}:${mm}`;
+      }
+      return { name: base.name, city: base.city, right, total: base.total, sec, activeTxt, isMe: false };
+    });
+  }
+
   function buildLeaderboard() {
+    const todayK = dateKeyOffset(0), yestK = dateKeyOffset(-1);
+    const yestRows = generateDailyPeers(yestK, "cn").sort((a, b) => (b.right / b.total) - (a.right / a.total) || a.sec - b.sec);
+    const yestRankMap = {};
+    yestRows.forEach((r, idx) => { yestRankMap[r.name] = idx + 1; });
+
     const myBest = V2.wordRanks[0] || null;
-    const rows = SEED_BOARD.map(x => ({ ...x, isMe: false }));
-    if (myBest) rows.push({ name: "我", city: "本机最高", right: myBest.right, total: myBest.total, sec: myBest.sec, isMe: true });
+    const rows = generateDailyPeers(todayK, "cn");
+    if (myBest) rows.push({ name: "我", city: "本机最高", activeTxt: myBest.date || todayK, right: myBest.right, total: myBest.total, sec: myBest.sec, isMe: true });
     rows.sort((a, b) => (b.right / b.total) - (a.right / a.total) || a.sec - b.sec);
+    rows.forEach((r, idx) => {
+      if (r.isMe) { r.delta = 0; return; }
+      const prev = yestRankMap[r.name];
+      r.delta = prev ? (prev - (idx + 1)) : 0;
+    });
     const myIdx = rows.findIndex(r => r.isMe);
-    return { rows, myRank: myIdx >= 0 ? myIdx + 1 : null, totalUsers: rows.length, myBest };
+    const onlineCnt = 24 + Math.floor(seededHash(`${todayK}|cn|online|${new Date().getHours()}`) * 23);
+    return { rows, myRank: myIdx >= 0 ? myIdx + 1 : null, totalUsers: rows.length, myBest, onlineCnt, dayLabel: todayK.slice(5) };
   }
 
   function clearPlayTimers() {
@@ -398,12 +442,13 @@
     sortedIdx.forEach((idx, pos) => {
       if (pos > 0 && idx - sortedIdx[pos - 1] > 1) boardHtml += `<div class="rankDots">• • •</div>`;
       const r = lb.rows[idx];
+      const dTag = r.isMe ? `<span class="deltaTag nw">我</span>` : (r.delta > 0 ? `<span class="deltaTag up">↑${r.delta}</span>` : (r.delta < 0 ? `<span class="deltaTag dn">↓${Math.abs(r.delta)}</span>` : ""));
       boardHtml += `
         <div class="rankRow ${r.isMe ? "me" : ""}">
           <span class="rankNo ${idx < 3 ? "top1" : ""}">${idx + 1}</span>
           <div>
-            <div class="rankAcc">${esc(r.name)}${r.isMe ? "（我）" : ""}</div>
-            <div class="rankMeta">${esc(r.city)}</div>
+            <div class="rankAcc">${esc(r.name)}${dTag}</div>
+            <div class="rankMeta">${esc(r.city)} · ${esc(r.activeTxt || "")}</div>
           </div>
           <div class="rankPct">${r.right}/${r.total} 对</div>
           <div class="rankTime">${r.sec.toFixed(1)}s</div>
@@ -435,7 +480,7 @@
         </div>
 
         <div class="panel">
-          <div class="panelHead"><h3>🏆 四上字词同年级排行榜</h3><span>${lb.totalUsers} 人在榜</span></div>
+          <div class="panelHead"><h3>🏆 四上字词同年级日榜</h3><span>${lb.dayLabel}更新 · ${lb.onlineCnt}人在线 · ${lb.totalUsers}人在榜</span></div>
           <div class="myRankCard">
             <div>
               <b>${lb.myRank ? `🏅 我的排名：第 ${lb.myRank} 名` : "🏅 暂未上榜"}</b>
