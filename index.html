@@ -107,6 +107,22 @@ body {
 .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; font-weight: 800; background: #f3e4c6; color: #8a5a18; }
 .pill.red { background: var(--err-bg); color: var(--err); }
 .pill.green { background: var(--ok-bg); color: var(--ok); }
+.pill.amber { background: #fff3d6; color: #a66a10; }
+.wCard.still { background: #fff7f6; border-color: #f0b8b5; }
+.wCard.once { background: #f7fcf5; border-color: #c7e4c0; }
+.wrongSumBar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 12px; }
+.wStatBtn {
+  border: 1.5px solid rgba(215,186,132,0.5); background: rgba(255,255,255,0.85);
+  border-radius: 12px; padding: 8px 4px; text-align: center; cursor: pointer; transition: .12s;
+}
+.wStatBtn b { display: block; font-size: 17px; font-weight: 900; line-height: 1.15; }
+.wStatBtn span { display: block; font-size: 11px; font-weight: 700; color: var(--ink-2); margin-top: 3px; }
+.wStatBtn.red b { color: var(--err); }
+.wStatBtn.amber b { color: #b57414; }
+.wStatBtn.green b { color: var(--ok); }
+.wStatBtn.on { border-color: #c9862c; background: #fff6e0; box-shadow: 0 2px 8px rgba(185,117,36,.16); }
+.wStatBtn.red.on { border-color: var(--err); background: var(--err-bg); }
+.wStatBtn.green.on { border-color: var(--ok); background: var(--ok-bg); }
 
 /* ---- 统一按钮 ---- */
 .btnPrimary {
@@ -155,6 +171,7 @@ body {
   margin-bottom: 12px;
 }
 .seg.col3 { grid-template-columns: repeat(3, 1fr); }
+.seg.col4 { grid-template-columns: repeat(4, 1fr); }
 .seg.col5 { grid-template-columns: repeat(5, 1fr); }
 .seg button {
   height: 34px; border: none; border-radius: 9px; background: transparent;
@@ -460,16 +477,16 @@ body {
   </main>
 
   <nav id="tabbar">
-    <button class="tab on" data-tab="home"><span class="ti">🏠</span><span class="tn">练习</span></button>
-    <button class="tab" data-tab="word"><span class="ti">⚡</span><span class="tn">字词PK</span></button>
+    <button class="tab on" data-tab="home"><span class="ti">🏠</span><span class="tn">首页</span></button>
+    <button class="tab" data-tab="word"><span class="ti">⚔️</span><span class="tn">字词PK</span></button>
     <button class="tab" data-tab="wrong"><span class="ti">📕</span><span class="tn">错题本</span></button>
-    <button class="tab" data-tab="stats"><span class="ti">📊</span><span class="tn">学情</span></button>
+    <button class="tab" data-tab="stats"><span class="ti">📊</span><span class="tn">成绩单</span></button>
   </nav>
 </div>
 <div id="toast" class="toast"></div>
 
-<script src="v2-data.js?v=63"></script>
-<script src="v2-guides.js?v=63"></script>
-<script src="v2-app.js?v=63"></script>
+<script src="v2-data.js?v=64"></script>
+<script src="v2-guides.js?v=64"></script>
+<script src="v2-app.js?v=64"></script>
 </body>
 </html>

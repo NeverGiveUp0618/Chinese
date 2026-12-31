@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=63') && html.includes('v2-guides.js?v=63') && html.includes('v2-app.js?v=63'), "index.html 引入带 ?v=63 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v63') && swJs.includes('./v2-data.js?v=63') && swJs.includes('./v2-guides.js?v=63') && swJs.includes('./v2-app.js?v=63'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=64') && html.includes('v2-guides.js?v=64') && html.includes('v2-app.js?v=64'), "index.html 引入带 ?v=64 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v64') && swJs.includes('./v2-data.js?v=64') && swJs.includes('./v2-guides.js?v=64') && swJs.includes('./v2-app.js?v=64'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
@@ -65,7 +65,7 @@ D.TOPIC_PACKS.forEach(p => auditList(p.items, `TOPIC_${p.id}`, false));
 
 // 4. 首页与钱包检查
 ok(document.querySelector("#coinNum").textContent === "50", "正确读取共享钱包金币 50");
-ok(document.querySelector("#sc-home").textContent.includes("四上期末精准提分"), "首页渲染正常");
+ok(document.querySelector("#sc-home").textContent.includes("今天先点这里开始练"), "首页大白话引导渲染正常");
 
 // 4.5 独立「基础讲义馆」模块检查（纯讲解，与学校资料分离）
 window.__cnV2.go("guides");
@@ -125,22 +125,36 @@ ok(document.querySelector("#sc-word").textContent.includes("29人在榜"), "排�
 ok(document.querySelector("#sc-word").textContent.includes("人在线"), "排行榜展示当日在线人数与每日更新");
 ok(document.querySelector("#sc-word").textContent.includes("我的排名：第"), "排行榜高亮显示我的排名位置");
 
-// 7. 错题本连续答对 2 次自动攻克
+// 7. 错题本四态流转：还没练过(untried) → 答错进「依旧错了(still)」 → 答对1次进「答对1次(once)」 → 连对2次进「彻底消灭(mastered)」
 window.__cnV2.go("wrong");
 const firstRedoId = D.WRONG_BANK[0].id;
 const correctText = D.WRONG_BANK[0].opts[D.WRONG_BANK[0].ans];
+ok(document.querySelector("#sc-wrong").textContent.includes("依旧错了") && document.querySelector("#sc-wrong").textContent.includes("答对1次"), "错题本展示四态清晰分栏");
+// 切到「还没练过」并故意答错一次，应归入「依旧错了」
+document.querySelector('[data-wt="untried"]').click();
+document.querySelector(`[data-redo="${firstRedoId}"]`).click();
+const wrongBtn = Array.from(document.querySelectorAll("#optWrap .optBtn")).find(b => !b.textContent.includes(correctText));
+wrongBtn.click();
+document.querySelector("#btnNext").click();
+let stNow = window.__cnV2.getAllWrongItems().find(x => x.id === firstRedoId);
+ok(stNow && stNow.status === "still", "错题练完仍错时归入「🔴 依旧错了」");
+ok(document.querySelector("#sc-play").textContent.includes("依旧错了"), "错题结算页清晰标出「依旧错了」");
+// 再连续答对 2 次：第 1 次进 once，第 2 次进 mastered
 for (let round = 0; round < 2; round++) {
   window.__cnV2.go("wrong");
+  const tabTarget = round === 0 ? "still" : "once";
+  document.querySelector(`[data-wt="${tabTarget}"]`).click();
   const btn = document.querySelector(`[data-redo="${firstRedoId}"]`);
-  ok(!!btn, `错题 ${firstRedoId} 重做按钮存在 (第${round + 1}轮)`);
+  ok(!!btn, `错题 ${firstRedoId} 在 ${tabTarget} 栏中找到重做按钮 (第${round + 1}轮)`);
   btn.click();
   const rightBtn = Array.from(document.querySelectorAll("#optWrap .optBtn")).find(b => b.textContent.includes(correctText));
   ok(!!rightBtn, `找到正确选项按钮 (第${round + 1}轮)`);
   rightBtn.click();
   document.querySelector("#btnNext").click();
+  stNow = window.__cnV2.getAllWrongItems().find(x => x.id === firstRedoId);
+  if (round === 0) ok(stNow && stNow.status === "once", "错题答对 1 次后进入「🟢 答对1次」");
 }
-const stAfter = window.__cnV2.getAllWrongItems().find(x => x.id === firstRedoId);
-ok(stAfter && stAfter.mastered === true, "错题连续答对 2 次自动标记已攻克");
+ok(stNow && stNow.mastered === true && stNow.status === "mastered", "错题连续答对 2 次自动标记「✅ 彻底消灭」");
 
 // 8. 考点提分舱与 10 分钟专练
 window.__cnV2.go("topics");

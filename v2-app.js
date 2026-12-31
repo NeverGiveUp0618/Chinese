@@ -139,6 +139,13 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
   }
 
+  function getWrongStatus(st) {
+    if (st.mastered) return "mastered";            // ✅ 彻底消灭（连对2次）
+    if (st.lastResult === "wrong") return "still"; // 🔴 练过但依旧错了
+    if ((st.streak || 0) >= 1 || st.lastResult === "right") return "once"; // 🟢 已经答对1次（还差1次清零）
+    return "untried";                              // 🟡 试卷错题，还没重练过
+  }
+
   function getAllWrongItems() {
     const examMap = {};
     DATA.WRONG_BANK.forEach(x => { examMap[x.id] = x; });
@@ -146,7 +153,17 @@
     Object.keys(V2.wrongState).forEach(id => {
       const st = V2.wrongState[id];
       const base = examMap[id] || st.custom;
-      if (base) list.push({ ...base, streak: st.streak || 0, mastered: !!st.mastered });
+      if (base) {
+        list.push({
+          ...base,
+          streak: st.streak || 0,
+          mastered: !!st.mastered,
+          lastResult: st.lastResult || null,
+          wrongCount: st.wrongCount || 0,
+          rightCount: st.rightCount || 0,
+          status: getWrongStatus(st)
+        });
+      }
     });
     return list;
   }
@@ -155,7 +172,7 @@
     const id = qObj.id;
     if (!V2.wrongState[id]) {
       V2.wrongState[id] = {
-        streak: 0, mastered: false,
+        streak: 0, mastered: false, lastResult: "wrong", wrongCount: 1, rightCount: 0,
         custom: {
           id: qObj.id, exam: qObj.exam || qObj.unit || "日常练习", cat: qObj.cat || "word",
           q: qObj.rawQ || qObj.q, opts: qObj.rawOpts || qObj.opts,
@@ -164,8 +181,11 @@
         }
       };
     } else {
-      V2.wrongState[id].streak = 0;
-      V2.wrongState[id].mastered = false;
+      const st = V2.wrongState[id];
+      st.streak = 0;
+      st.mastered = false;
+      st.lastResult = "wrong";
+      st.wrongCount = (st.wrongCount || 0) + 1;
     }
     saveRoot();
   }
@@ -174,6 +194,8 @@
     if (!V2.wrongState[id]) return false;
     const st = V2.wrongState[id];
     st.streak = (st.streak || 0) + 1;
+    st.rightCount = (st.rightCount || 0) + 1;
+    st.lastResult = "right";
     let newlyMastered = false;
     if (st.streak >= 2 && !st.mastered) { st.mastered = true; newlyMastered = true; }
     saveRoot();
@@ -365,7 +387,7 @@
     $("#hubLink").style.display = isTab ? "inline-flex" : "none";
     $("#backBtn").style.display = isTab ? "none" : "inline-flex";
     document.querySelectorAll("#tabbar .tab").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-    $("#barTitle").textContent = title || ({ home: "语文提分营", word: "字词极速赛", wrong: "真卷错题本", guides: "基础讲义馆", guideDetail: "讲义精读", stats: "学情分析", topics: "校内考点舱", play: "实战练习" }[name] || "语文提分营");
+    $("#barTitle").textContent = title || ({ home: "语文提分营", word: "字词 PK 赛", wrong: "我的错题本", guides: "考前速背卡", guideDetail: "重点讲解", stats: "我的成绩单", topics: "期末必考题", play: "实战练习" }[name] || "语文提分营");
 
     if (name === "home") renderHome();
     else if (name === "word") renderWordHub();
@@ -381,6 +403,7 @@
    * ========================================================= */
   function renderHome() {
     const wrongs = getAllWrongItems();
+    const stillCnt = wrongs.filter(x => x.status === "still").length;
     const pending = wrongs.filter(x => !x.mastered).length;
 
     $("#sc-home").innerHTML = `
@@ -388,30 +411,32 @@
         <div class="panel hero" style="padding:20px 16px">
           <div>
             <div class="panelHead" style="margin-bottom:6px">
-              <h3 style="font-size:18px">今天练什么？点下面直接开始</h3>
-              <span class="pill red">剩 ${pending} 错题</span>
+              <h3 style="font-size:18px">👋 今天先点这里开始练</h3>
+              <span class="pill ${stillCnt ? "red" : "amber"}">${stillCnt ? `依旧错 ${stillCnt} 题` : `待清 ${pending} 题`}</span>
             </div>
-            <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px">四上期末精准提分 · 每天 10 分钟</p>
+            <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px;line-height:1.55">
+              不用自己挑题！点下面按钮自动出 10 道题（优先练错题 + 拼音字词 + 期末考点）。
+            </p>
           </div>
-          <button class="btnPrimary" id="btnQuick10" style="height:54px;font-size:16.5px">⚡ 一键开始 · 10 分钟提分练</button>
+          <button class="btnPrimary" id="btnQuick10" style="height:54px;font-size:16.5px">⚡ 每日 10 分钟提分练</button>
         </div>
 
         <div class="tileGrid">
           <div class="tile" id="tileWord">
-            <div class="tileTop"><span class="tIco">⚔️</span><span class="pill">10 题</span></div>
-            <div><div class="tName">字词极速 PK</div><div class="tSub">拼音词语快速对战</div></div>
+            <div class="tileTop"><span class="tIco">⚔️</span><span class="pill">找人比赛</span></div>
+            <div><div class="tName">字词 PK 赛</div><div class="tSub">拼音选词 · 冲年级排名</div></div>
           </div>
           <div class="tile" id="tileWrong">
-            <div class="tileTop"><span class="tIco">📕</span><span class="pill ${pending ? "red" : "green"}">${pending ? `剩 ${pending} 题` : "已清零"}</span></div>
-            <div><div class="tName">消灭试卷错题</div><div class="tSub">连对 2 次就清零</div></div>
+            <div class="tileTop"><span class="tIco">📕</span><span class="pill ${stillCnt ? "red" : (pending ? "amber" : "green")}">${stillCnt ? `又错 ${stillCnt} 题` : (pending ? `剩 ${pending} 题` : "已清零")}</span></div>
+            <div><div class="tName">我的错题本</div><div class="tSub">分清依旧错与已答对</div></div>
           </div>
           <div class="tile" id="tileTopics">
-            <div class="tileTop"><span class="tIco">🎯</span><span class="pill">3 专项</span></div>
-            <div><div class="tName">校内必考专项</div><div class="tSub">古诗 · 句式 · 阅读</div></div>
+            <div class="tileTop"><span class="tIco">🎯</span><span class="pill">专项练</span></div>
+            <div><div class="tName">期末必考题</div><div class="tSub">古诗 · 句式修辞 · 阅读</div></div>
           </div>
           <div class="tile" id="tileGuides">
-            <div class="tileTop"><span class="tIco">📘</span><span class="pill green">纯讲解</span></div>
-            <div><div class="tName">基础讲义速背</div><div class="tSub">口诀卡与重难点</div></div>
+            <div class="tileTop"><span class="tIco">📘</span><span class="pill green">只看不做题</span></div>
+            <div><div class="tName">考前速背卡</div><div class="tSub">大白话口诀与易错点</div></div>
           </div>
         </div>
       </div>
@@ -518,33 +543,52 @@
   }
 
   /* =========================================================
-   * 3. 真卷错题本（5列等宽筛选 + 规整错题卡）
+   * 3. 我的错题本（四态分明：🔴依旧错了 / 🟡还没练过 / 🟢答对1次 / ✅彻底消灭）
    * ========================================================= */
-  let wrongTab = "pending";
+  let wrongTab = "still"; // "still" | "untried" | "once" | "mastered"
   let wrongCat = "all";
   const CAT_SHORT = { word: "字词", classics: "古诗", grammar: "句式", reading: "阅读" };
 
   function renderWrongBook() {
     const all = getAllWrongItems();
-    const pendingList = all.filter(x => !x.mastered);
-    const masteredList = all.filter(x => x.mastered);
-    const baseList = wrongTab === "pending" ? pendingList : masteredList;
+    const groups = {
+      still: all.filter(x => x.status === "still"),
+      untried: all.filter(x => x.status === "untried"),
+      once: all.filter(x => x.status === "once"),
+      mastered: all.filter(x => x.status === "mastered")
+    };
+    // 如果当前选的标签为空且还没手动切，智能落到有题的优先级标签（依旧错了 → 还没练过 → 答对1次）
+    if (!groups[wrongTab].length) {
+      if (groups.still.length) wrongTab = "still";
+      else if (groups.untried.length) wrongTab = "untried";
+      else if (groups.once.length) wrongTab = "once";
+    }
+
+    const baseList = groups[wrongTab] || [];
     const shown = wrongCat === "all" ? baseList : baseList.filter(x => x.cat === wrongCat);
-    const pct = all.length ? Math.round(masteredList.length / all.length * 100) : 0;
+    const pct = all.length ? Math.round(groups.mastered.length / all.length * 100) : 0;
+
+    const ctaMap = {
+      still:    { txt: `🔥 专攻「依旧错了」的题（${Math.min(10, shown.length)} 题）`, empty: "太棒了！没有重复做错的顽固题 🎉" },
+      untried:  { txt: `🚀 开始练「还没练过」的错题（${Math.min(10, shown.length)} 题）`, empty: "所有试卷错题都已经练过一遍啦 👍" },
+      once:     { txt: `🎯 再答对 1 次就彻底消灭（${Math.min(10, shown.length)} 题）`, empty: "还没有「答对 1 次」的题，去练几道吧" },
+      mastered: { txt: `🔄 抽查复习「已消灭」的题（${Math.min(10, shown.length)} 题）`, empty: "同一道错题连续答对 2 次，就会进入这里" }
+    };
+    const cta = ctaMap[wrongTab];
 
     $("#sc-wrong").innerHTML = `
       <div class="panel hero">
-        <div class="panelHead" style="margin-bottom:8px">
-          <h3>错题清零进度：${masteredList.length} / ${all.length}</h3>
-          <span class="pill ${pendingList.length ? "red" : "green"}">${pct}%</span>
+        <div class="panelHead" style="margin-bottom:4px">
+          <h3>错题状态一眼分明（共 ${all.length} 题）</h3>
+          <span class="pill green">已消灭 ${pct}%</span>
         </div>
-        <div class="barTrack" style="margin-bottom:14px"><div class="barFill green" style="width:${pct}%"></div></div>
-        <button class="btnPrimary" id="btnDrillWrong" ${pendingList.length ? "" : "disabled"}>🚀 一键连刷待攻克错题（10 题）</button>
-      </div>
-
-      <div class="seg">
-        <button class="${wrongTab === "pending" ? "on" : ""}" data-wt="pending">待攻克 (${pendingList.length})</button>
-        <button class="${wrongTab === "mastered" ? "on" : ""}" data-wt="mastered">已攻克 (${masteredList.length})</button>
+        <div class="wrongSumBar">
+          <button class="wStatBtn red ${wrongTab === "still" ? "on" : ""}" data-wt="still"><b>${groups.still.length}</b><span>🔴 依旧错了</span></button>
+          <button class="wStatBtn amber ${wrongTab === "untried" ? "on" : ""}" data-wt="untried"><b>${groups.untried.length}</b><span>🟡 还没练过</span></button>
+          <button class="wStatBtn green ${wrongTab === "once" ? "on" : ""}" data-wt="once"><b>${groups.once.length}</b><span>🟢 答对1次</span></button>
+          <button class="wStatBtn green ${wrongTab === "mastered" ? "on" : ""}" data-wt="mastered"><b>${groups.mastered.length}</b><span>✅ 彻底消灭</span></button>
+        </div>
+        <button class="btnPrimary" id="btnDrillWrong" ${shown.length ? "" : "disabled"}>${cta.txt}</button>
       </div>
 
       <div class="seg col5">
@@ -552,31 +596,40 @@
         ${Object.keys(CAT_SHORT).map(id => `<button class="${wrongCat === id ? "on" : ""}" data-wc="${id}">${CAT_SHORT[id]}</button>`).join("")}
       </div>
 
-      ${shown.length ? `<div class="cardGrid2">${shown.map(item => `
-        <div class="wCard ${item.mastered ? "done" : ""}">
-          <div class="wTop">
-            <div class="wTags">
-              <span class="pill">${esc(item.exam)}</span>
-              <span class="pill">${CAT_SHORT[item.cat] || "综合"}</span>
+      ${shown.length ? `<div class="cardGrid2">${shown.map(item => {
+        const badgeHtml = item.status === "still"
+          ? `<span class="pill red">🔴 依旧错了${item.wrongCount > 1 ? ` ×${item.wrongCount}` : ""}</span>`
+          : item.status === "once"
+            ? `<span class="pill green">🟢 已答对 1/2</span>`
+            : item.status === "mastered"
+              ? `<span class="pill green">✅ 彻底消灭</span>`
+              : `<span class="pill amber">🟡 还没练过</span>`;
+        const cardCls = item.status === "still" ? "still" : (item.status === "once" ? "once" : (item.status === "mastered" ? "done" : ""));
+        return `
+          <div class="wCard ${cardCls}">
+            <div class="wTop">
+              <div class="wTags">
+                <span class="pill">${esc(item.exam)}</span>
+                <span class="pill">${CAT_SHORT[item.cat] || "综合"}</span>
+              </div>
+              ${badgeHtml}
             </div>
-            <span class="pill ${item.mastered ? "green" : "red"}">${item.mastered ? "已攻克" : `连对 ${item.streak}/2`}</span>
+            <div class="wQ">${esc(item.q)}</div>
+            ${item.mistake ? `<div class="wNote">⚠️ ${esc(item.mistake)}</div>` : ""}
+            <div class="wFoot">
+              <div class="wTip">💡 ${esc(item.tip || "")}</div>
+              <button class="btnMini ${item.mastered ? "ghost" : ""}" data-redo="${item.id}">${item.status === "still" ? "立刻攻克" : (item.mastered ? "再练" : "重做")}</button>
+            </div>
           </div>
-          <div class="wQ">${esc(item.q)}</div>
-          ${item.mistake ? `<div class="wNote">⚠️ ${esc(item.mistake)}</div>` : ""}
-          <div class="wFoot">
-            <div class="wTip">💡 ${esc(item.tip || "")}</div>
-            <button class="btnMini ${item.mastered ? "ghost" : ""}" data-redo="${item.id}">${item.mastered ? "再练" : "重做"}</button>
-          </div>
-        </div>
-      `).join("")}</div>` : `<div class="panel" style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 12px">${wrongTab === "pending" ? "当前分类已全部攻克 🎉" : "连续答对 2 次的错题会出现在这里"}</div>`}
+        `;
+      }).join("")}</div>` : `<div class="panel" style="text-align:center;color:var(--ink-3);font-size:13px;padding:24px 12px">${cta.empty}</div>`}
     `;
 
     $("#sc-wrong").querySelectorAll("[data-wt]").forEach(b => b.onclick = () => { wrongTab = b.dataset.wt; renderWrongBook(); });
     $("#sc-wrong").querySelectorAll("[data-wc]").forEach(b => b.onclick = () => { wrongCat = b.dataset.wc; renderWrongBook(); });
     $("#btnDrillWrong").onclick = () => {
-      const pool = wrongCat === "all" ? pendingList : pendingList.filter(x => x.cat === wrongCat);
-      const deck = shuffle(pool).slice(0, 10).map(prepareQuestion);
-      if (deck.length) startPlay({ mode: "wrong", title: "错题攻克专练", deck });
+      const deck = shuffle(shown).slice(0, 10).map(prepareQuestion);
+      if (deck.length) startPlay({ mode: "wrong", title: wrongTab === "still" ? "专攻依旧错的题" : "错题消灭专练", deck });
     };
     $("#sc-wrong").querySelectorAll("[data-redo]").forEach(b => b.onclick = () => {
       const found = all.find(x => x.id === b.dataset.redo);
@@ -929,14 +982,15 @@
     addReward(coins, tickets);
     pushCloudSync();
 
-    const reviewHtml = (ps.records && ps.records.length && (ps.mode === "pk" || ps.mode === "time")) ? (() => {
+    const reviewHtml = (ps.records && ps.records.length) ? (() => {
       const wrongRecs = ps.records.filter(r => !r.ok);
       const rightRecs = ps.records.filter(r => r.ok);
+      const isWordMode = ps.mode === "pk" || ps.mode === "time";
       const renderRec = (r, isWrong) => `
-        <div class="wCard ${isWrong ? "" : "done"}" style="padding:11px 12px;margin-bottom:8px;text-align:left">
+        <div class="wCard ${isWrong ? "still" : "done"}" style="padding:11px 12px;margin-bottom:8px;text-align:left">
           <div class="wTop" style="margin-bottom:4px">
-            <span class="pill ${isWrong ? "red" : "green"}">${isWrong ? "答错 · 已入错题本" : "答对"}</span>
-            <span class="pill">${esc(r.q.unit || "高频字词")}</span>
+            <span class="pill ${isWrong ? "red" : "green"}">${isWrong ? "🔴 依旧错了（留待再练）" : "🟢 这次答对了"}</span>
+            <span class="pill">${esc(r.q.exam || r.q.unit || "高频考点")}</span>
           </div>
           <div class="wQ" style="margin-bottom:4px">${esc(r.q.q)} → <b style="color:var(--ok)">${esc(r.q.opts[r.q.ans])}</b>${isWrong ? ` <span style="color:var(--err);font-size:12px">（你选了：${esc(r.q.opts[r.choice])}）</span>` : ""}</div>
           <div style="font-size:12px;color:var(--ink-2);line-height:1.5">💡 ${esc(r.q.tip || r.q.note || "")}</div>
@@ -944,9 +998,9 @@
       `;
       return `
         <div class="panel" style="text-align:left">
-          <div class="panelHead"><h3>📝 本轮字词复盘与解析</h3><span>错 ${wrongRecs.length} · 对 ${rightRecs.length}</span></div>
+          <div class="panelHead"><h3>${isWordMode ? "📝 本轮字词复盘与解析" : "📝 本轮练习明细（分清对错）"}</h3><span>🔴 依旧错 ${wrongRecs.length} · 🟢 答对 ${rightRecs.length}</span></div>
           ${wrongRecs.length ? wrongRecs.map(r => renderRec(r, true)).join("") : `<div style="text-align:center;color:var(--ok);font-size:13px;font-weight:800;padding:4px 0 8px">🎉 全部答对，零失误！</div>`}
-          ${rightRecs.length ? `<details ${wrongRecs.length ? "" : "open"} style="margin-top:6px"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-2);padding:4px 0">展开答对的 ${rightRecs.length} 题解析 ▾</summary><div style="margin-top:8px">${rightRecs.map(r => renderRec(r, false)).join("")}</div></details>` : ""}
+          ${rightRecs.length ? `<details ${wrongRecs.length ? "" : "open"} style="margin-top:6px"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-2);padding:4px 0">展开这次答对的 ${rightRecs.length} 题 ▾</summary><div style="margin-top:8px">${rightRecs.map(r => renderRec(r, false)).join("")}</div></details>` : ""}
         </div>
       `;
     })() : "";
@@ -1224,7 +1278,7 @@
     $("#sc-stats").querySelectorAll("[data-rx]").forEach(b => b.onclick = () => {
       const id = b.dataset.rx;
       if (id === "word") go("word");
-      else { wrongCat = id; wrongTab = "pending"; go("wrong"); }
+      else { wrongCat = id; wrongTab = "still"; go("wrong"); }
     });
 
     const pullBtn = $("#btnCloudPull");
