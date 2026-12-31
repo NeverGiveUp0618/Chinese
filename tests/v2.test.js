@@ -16,8 +16,8 @@ function ok(cond, msg) {
 }
 
 // 1. 静态与版本一致性检查
-ok(html.includes('v2-data.js?v=61') && html.includes('v2-guides.js?v=61') && html.includes('v2-app.js?v=61'), "index.html 引入带 ?v=61 的 v2 脚本与讲义模块");
-ok(swJs.includes('chinese-boost-v61') && swJs.includes('./v2-data.js?v=61') && swJs.includes('./v2-guides.js?v=61') && swJs.includes('./v2-app.js?v=61'), "sw.js 版本与预缓存一致");
+ok(html.includes('v2-data.js?v=62') && html.includes('v2-guides.js?v=62') && html.includes('v2-app.js?v=62'), "index.html 引入带 ?v=62 的 v2 脚本与讲义模块");
+ok(swJs.includes('chinese-boost-v62') && swJs.includes('./v2-data.js?v=62') && swJs.includes('./v2-guides.js?v=62') && swJs.includes('./v2-app.js?v=62'), "sw.js 版本与预缓存一致");
 ok(swJs.includes("ignoreSearch: true"), "sw.js 离线回退含 ignoreSearch");
 ok(html.includes("#f7ecd5") && html.includes("#d9a441"), "保留原版牛皮纸暖金主题色");
 ok(!appJs.includes("speechSynthesis") && !appJs.includes("Audio("), "纯文字零听音依赖（微信可用）");
